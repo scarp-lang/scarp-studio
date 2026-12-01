@@ -19,8 +19,20 @@ export async function sourceBreadcrumbsSmoke({evaluate,wait,visible,click,change
     '',
   ].join('\n');
   const cursor='button[title^="Go to Line ("]';
-  const expectCursor=(line,column)=>wait((s,value)=>document.querySelector(s)?.textContent===value,
-    'breadcrumb cursor',cursor,'Ln '+line+', Col '+column);
+  const expectCursor=async(line,column)=>{
+    try {
+      await wait((s,value)=>document.querySelector(s)?.textContent===value,
+        'breadcrumb cursor',cursor,'Ln '+line+', Col '+column);
+    } catch (error) {
+      const observed=await evaluate((cursorSelector,crumbSelector,editorSelector)=>({
+        status:document.querySelector(cursorSelector)?.textContent??'(missing)',
+        breadcrumbs:document.querySelector(crumbSelector)?.textContent?.trim()??'(missing)',
+        editorText:document.querySelector(editorSelector+' .view-lines')?.textContent?.slice(0,240)??'(missing)',
+        focus:document.activeElement?.getAttribute('aria-label')??document.activeElement?.tagName??'(none)',
+      }),cursor,crumbs,primary);
+      throw new Error(String(error)+'; observed '+JSON.stringify(observed));
+    }
+  };
   await step('Source outline lists declarations and navigates to their exact names',async()=>{
     const before=await evaluate(s=>document.querySelectorAll(s).length,tabs);
     await click(newButton);
