@@ -46,8 +46,18 @@ export async function sourceBreadcrumbsSmoke({evaluate,wait,visible,click,change
     await wait(s=>document.querySelector(s)?.textContent.includes('3 matching declarations'),'indexed declarations',outline);
     await change(outline+' [aria-label="Filter breadcrumb declarations"]','inner');
     await wait(s=>document.querySelectorAll(s+' li').length===1,'filtered inner declaration',outline);
+    // CDP Input.insertText goes through Monaco's indentation policy. Use the
+    // actual rendered name offset, not the pre-insertion literal's column:
+    // declaration navigation must follow the buffer Monaco actually edited.
+    const innerColumn=await evaluate(s=>{
+      const lines=Array.from(document.querySelectorAll(s+' .view-line'))
+        .map(row=>(row.textContent??'').replaceAll('\u00a0',' '));
+      const declaration=lines.find(line=>/^\s*funcra\s+inner\s*\(/.test(line));
+      return declaration ? declaration.indexOf('inner')+1 : null;
+    },primary);
+    assert.ok(Number.isSafeInteger(innerColumn)&&innerColumn>=1,'inner declaration must be rendered');
     await click(outline+' li button');
-    await expectCursor(2,10);
+    await expectCursor(2,innerColumn);
     await wait(s=>Array.from(document.querySelectorAll(s+' .source-breadcrumb-segment button')).map(b=>b.textContent).join('/')==='outer/inner','nested breadcrumb path',crumbs);
   });
   await step('Breadcrumb parent and file navigation preserve working source',async()=>{
