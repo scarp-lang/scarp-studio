@@ -3,7 +3,7 @@ import type {WorkspaceArchitecture} from './workspaceArchitecture';
 import {
   EMPTY_ARCHITECTURE_WATCHLIST,MAX_WATCHLIST_ITEMS,
   watchlistEvidenceSignature,recordArchitectureWatch,removeArchitectureWatch,
-  projectArchitectureWatchlist,watchlistSummary,type WatchlistStore,type WatchPriority,
+  projectArchitectureWatchlist as projectArchitectureWatchlistModel,watchlistSummary,type WatchlistStore,type WatchPriority,
 } from './workspaceArchitectureWatchlist';
 function sample(generation='gen-1'):WorkspaceArchitecture {
   return {generation,summary:{complete:true},modules:[
@@ -15,7 +15,11 @@ function sample(generation='gen-1'):WorkspaceArchitecture {
   ],importEdges:[{id:'import-1',fromModuleId:'main',toModuleId:'lib',specifier:'lib.srp',status:'open'}],
     callEdges:[{id:'call-1',fromModuleId:'main',toModuleId:'lib',fromSymbolId:'m',toSymbolId:'f',status:'workspace-unique'}],
     callSites:[],hotspots:[{id:'main',kind:'module',risk:'medium',label:'Main',score:15}],cycles:[],
-  } as WorkspaceArchitecture;
+  } as unknown as WorkspaceArchitecture;
+}
+/** Focused structural test graphs deliberately omit unrelated workspace fields. */
+function projectArchitectureWatchlist(store: WatchlistStore, graph: unknown) {
+  return projectArchitectureWatchlistModel(store, graph as WorkspaceArchitecture);
 }
 function record(store:WatchlistStore,architecture:WorkspaceArchitecture,nodeId='main',
   priority:WatchPriority='important',note='Track external changes',at=1){

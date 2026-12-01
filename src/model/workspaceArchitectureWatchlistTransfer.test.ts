@@ -7,7 +7,7 @@ import {WATCHLIST_TRANSFER_SCHEMA,MAX_WATCHLIST_TRANSFER_UNITS,exportWatchlistTr
 function architecture():WorkspaceArchitecture {
   return {generation:'g1',summary:{complete:true},modules:[{id:'main',documentId:'main',name:'main.srp',
     listedName:'main.srp',incomplete:false,functionIds:[]}],symbols:[],importEdges:[],callEdges:[],
-    callSites:[],hotspots:[],cycles:[]} as WorkspaceArchitecture;
+    callSites:[],hotspots:[],cycles:[]} as unknown as WorkspaceArchitecture;
 }
 function recorded():WatchlistStore {
   const current=architecture();const result=recordArchitectureWatch(EMPTY_ARCHITECTURE_WATCHLIST,current,{

@@ -15,7 +15,7 @@ const GEN='source-g1';
 function graph():WorkspaceArchitecture {
   return {generation:GEN,summary:{complete:true},modules:[
     {id:'main',documentId:'main',name:'main.srp',listedName:'main.srp',incomplete:false,functionIds:[]},
-  ],symbols:[],callSites:[],callEdges:[],importEdges:[],cycles:[],hotspots:[]} as WorkspaceArchitecture;
+  ],symbols:[],callSites:[],callEdges:[],importEdges:[],cycles:[],hotspots:[]} as unknown as WorkspaceArchitecture;
 }
 function review():ArchitectureReview {
   return {generation:GEN,omitted:0,findings:[],summary:{complete:true,truncated:false,total:0}} as unknown as ArchitectureReview;
@@ -36,7 +36,7 @@ function record(store:ReleaseEvidenceStore,checkId:string,outcome:'passed'|'fail
 function allPassed():ReleaseEvidenceStore {
   return RELEASE_CHECKS.reduce((state,check)=>record(state,check.id,'passed'),EMPTY_RELEASE_EVIDENCE_STORE);
 }
-function withGraph(changes:Partial<WorkspaceArchitecture>):WorkspaceArchitecture {
+function withGraph(changes:Record<string, unknown>):WorkspaceArchitecture {
   return {...graph(),...changes};
 }
 function mockTriage(changes:Partial<TriageProjection>):TriageProjection {

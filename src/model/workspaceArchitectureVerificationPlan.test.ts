@@ -48,7 +48,7 @@ function impact(rootId = 'main', rootKind: 'module' | 'symbol' = 'module'): Impa
     nodes: [ { id: 'service', kind: 'module', depth: 1 }, { id: 'util', kind: 'module', depth: 2 } ],
     boundaries: [ { id: 'boundary-ambiguous', edgeId: 'call-main', reason: 'ambiguous-call-excluded' } ],
     complete: false, maxObservedDepth: 2,
-  } as ImpactReview;
+  } as unknown as ImpactReview;
 }
 function review(): ArchitectureReview {
   return {

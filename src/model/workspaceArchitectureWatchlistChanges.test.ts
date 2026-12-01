@@ -2,14 +2,18 @@ import {describe,it,expect} from 'vitest';
 import type {WorkspaceArchitecture} from './workspaceArchitecture';
 import {EMPTY_ARCHITECTURE_WATCHLIST,watchlistEvidenceSignature,
   recordArchitectureWatch,type WatchlistRecord} from './workspaceArchitectureWatchlist';
-import {inspectWatchlistChange,inspectWatchlistAll,watchlistChangeReportText,
+import {inspectWatchlistChange as inspectWatchlistChangeModel,inspectWatchlistAll,watchlistChangeReportText,
   MAX_WATCHLIST_CHANGE_EDGES,summarizeWatchlistChanges} from './workspaceArchitectureWatchlistChanges';
 function graph(generation='g'):WorkspaceArchitecture {
   return {generation,summary:{complete:true},modules:[
     {id:'main',documentId:'main',name:'main.srp',listedName:'main.srp',incomplete:false,functionIds:[]},
     {id:'util',documentId:'util',name:'util.srp',listedName:'util.srp',incomplete:false,functionIds:[]},
   ],symbols:[],importEdges:[{id:'dep',fromModuleId:'main',toModuleId:'util',status:'open',specifier:'util.srp'}],
-    callEdges:[],callSites:[],hotspots:[],cycles:[]} as WorkspaceArchitecture;
+    callEdges:[],callSites:[],hotspots:[],cycles:[]} as unknown as WorkspaceArchitecture;
+}
+/** This test's patch objects contain only the observed graph subset. */
+function inspectWatchlistChange(record: WatchlistRecord, graph: unknown) {
+  return inspectWatchlistChangeModel(record, graph as WorkspaceArchitecture);
 }
 function record(before=graph()):WatchlistRecord {
   const result=recordArchitectureWatch(EMPTY_ARCHITECTURE_WATCHLIST,before,{
