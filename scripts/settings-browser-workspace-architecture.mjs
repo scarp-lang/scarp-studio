@@ -21,7 +21,11 @@ export async function workspaceArchitectureSmoke({ evaluate, wait, visible, clic
 
   await step('Workspace architecture can be revealed through the Explorer tool directory',async()=>{
     await visible(toolDirectory);
-    await click(toolDirectory+' button[aria-controls="explorer-tool-directory-index"]');
+    // Earlier scenarios may leave this index open. Avoid toggling it closed.
+    const toggle=toolDirectory+' button[aria-controls="explorer-tool-directory-index"]';
+    const open=await evaluate(s=>document.querySelector(s)?.getAttribute('aria-expanded')==='true',toggle);
+    if(!open)await click(toggle);
+    await change(toolDirectory+' select[aria-label="Explorer tool category"]','all');
     await change(toolDirectory+' input[aria-label="Search Explorer tools"]','workspace architecture');
     await wait(s=>Array.from(document.querySelectorAll(s+' .tool-directory-entry strong')).some(
       element=>element.textContent.trim()==='Workspace architecture'),'architecture tool search',toolDirectory);
