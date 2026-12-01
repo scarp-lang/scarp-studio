@@ -4081,7 +4081,7 @@ export default function App() {
             onActivate={id => dispatch({ type: 'activate', id })} />
           </ExplorerToolSlot>
           <ExplorerToolSlot id="workspace-architecture">
-          <WorkspaceArchitecturePanel documents={documents} listed={folderEntries}
+          <WorkspaceArchitecturePanel key={folderPath ?? 'no-folder'} documents={documents} listed={folderEntries}
             activeId={activeId}
             busy={busy || compilerBusy || compilerSelecting || compilerScanning}
             onNavigate={jumpToSourceInsight} />
