@@ -451,7 +451,7 @@ export function WorkspaceArchitecturePanel({
   const architecture = useMemo(() => expanded
     ? buildWorkspaceArchitecture(deferredDocuments, deferredListed, activeId)
     : null, [expanded, deferredDocuments, deferredListed, activeId]);
-  const stale = architecture ? architecture.documents.some(captured => {
+  const stale = architecture ? deferredListed !== listed || architecture.documents.some(captured => {
     const current = documents.find(document => document.id === captured.id);
     return !current || current.revision !== captured.revision || current.content !== captured.content;
   }) || architecture.documents.length !== documents.length : false;
@@ -471,11 +471,13 @@ export function WorkspaceArchitecturePanel({
           {TABS.map(value => <button type="button" role="tab" key={value} aria-selected={tab === value}
             onClick={() => setTab(value)}>{tabLabel(value)}</button>)}
         </div>
-        {stale && <p className="sidebar-note" role="status">An editor update is newer than this deferred architecture view. Navigation stays guarded until the next render catches up.</p>}
+        <p className="sidebar-note" role="status">{stale
+          ? 'An editor update is newer than this deferred architecture view. Navigation stays guarded until the next render catches up.'
+          : 'Architecture observations are current for the captured open sources and Explorer listing.'}</p>
         {tab === 'overview' && <ArchitectureOverview architecture={architecture} />}
-        {tab === 'search' && <ArchitectureSearch architecture={architecture} documents={documents} busy={busy} onNavigate={onNavigate} />}
-        {tab === 'review' && <ArchitectureReviewView architecture={architecture} documents={documents} busy={busy} onNavigate={onNavigate} />}
-        {tab === 'impact' && <ArchitectureImpact architecture={architecture} documents={documents} busy={busy} onNavigate={onNavigate} />}
+        {tab === 'search' && <ArchitectureSearch architecture={architecture} documents={documents} busy={busy || stale} onNavigate={onNavigate} />}
+        {tab === 'review' && <ArchitectureReviewView architecture={architecture} documents={documents} busy={busy || stale} onNavigate={onNavigate} />}
+        {tab === 'impact' && <ArchitectureImpact architecture={architecture} documents={documents} busy={busy || stale} onNavigate={onNavigate} />}
         {tab === 'routes' && <ArchitectureRoutes architecture={architecture} />}
         {tab === 'snapshots' && <ArchitectureSnapshots architecture={architecture} />}
         {tab === 'report' && <ArchitectureReportView architecture={architecture} />}

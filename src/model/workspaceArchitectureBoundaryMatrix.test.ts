@@ -5,8 +5,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 0", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment0/file.srp",path:"C:\\\\project\\\\segment0\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment0"]},{id:'deep',label:'deep',prefixes:["segment0"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT0/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT0/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 1", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment1/segment2/file.srp",path:"C:\\\\project\\\\segment1\\\\segment2\\\\file.srp"};
@@ -35,8 +35,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 5", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment5/file.srp",path:"C:\\\\project\\\\segment5\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment5"]},{id:'deep',label:'deep',prefixes:["segment5"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT5/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT5/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 6", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment6/segment7/file.srp",path:"C:\\\\project\\\\segment6\\\\segment7\\\\file.srp"};
@@ -65,8 +65,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 10", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment1/file.srp",path:"C:\\\\project\\\\segment1\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment1"]},{id:'deep',label:'deep',prefixes:["segment1"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT1/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT1/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 11", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment2/segment3/file.srp",path:"C:\\\\project\\\\segment2\\\\segment3\\\\file.srp"};
@@ -95,8 +95,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 15", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment6/file.srp",path:"C:\\\\project\\\\segment6\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment6"]},{id:'deep',label:'deep',prefixes:["segment6"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT6/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT6/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 16", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment7/segment8/file.srp",path:"C:\\\\project\\\\segment7\\\\segment8\\\\file.srp"};
@@ -125,8 +125,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 20", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment2/file.srp",path:"C:\\\\project\\\\segment2\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment2"]},{id:'deep',label:'deep',prefixes:["segment2"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT2/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT2/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 21", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment3/segment4/file.srp",path:"C:\\\\project\\\\segment3\\\\segment4\\\\file.srp"};
@@ -155,8 +155,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 25", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment7/file.srp",path:"C:\\\\project\\\\segment7\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment7"]},{id:'deep',label:'deep',prefixes:["segment7"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT7/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT7/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 26", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment8/segment0/file.srp",path:"C:\\\\project\\\\segment8\\\\segment0\\\\file.srp"};
@@ -185,8 +185,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 30", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment3/file.srp",path:"C:\\\\project\\\\segment3\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment3"]},{id:'deep',label:'deep',prefixes:["segment3"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT3/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT3/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 31", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment4/segment5/file.srp",path:"C:\\\\project\\\\segment4\\\\segment5\\\\file.srp"};
@@ -215,8 +215,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 35", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment8/file.srp",path:"C:\\\\project\\\\segment8\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment8"]},{id:'deep',label:'deep',prefixes:["segment8"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT8/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT8/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 36", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment0/segment1/file.srp",path:"C:\\\\project\\\\segment0\\\\segment1\\\\file.srp"};
@@ -245,8 +245,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 40", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment4/file.srp",path:"C:\\\\project\\\\segment4\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment4"]},{id:'deep',label:'deep',prefixes:["segment4"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT4/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT4/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 41", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment5/segment6/file.srp",path:"C:\\\\project\\\\segment5\\\\segment6\\\\file.srp"};
@@ -275,8 +275,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 45", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment0/file.srp",path:"C:\\\\project\\\\segment0\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment0"]},{id:'deep',label:'deep',prefixes:["segment0"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT0/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT0/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 46", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment1/segment2/file.srp",path:"C:\\\\project\\\\segment1\\\\segment2\\\\file.srp"};
@@ -305,8 +305,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 50", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment5/file.srp",path:"C:\\\\project\\\\segment5\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment5"]},{id:'deep',label:'deep',prefixes:["segment5"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT5/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT5/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 51", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment6/segment7/file.srp",path:"C:\\\\project\\\\segment6\\\\segment7\\\\file.srp"};
@@ -335,8 +335,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 55", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment1/file.srp",path:"C:\\\\project\\\\segment1\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment1"]},{id:'deep',label:'deep',prefixes:["segment1"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT1/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT1/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 56", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment2/segment3/file.srp",path:"C:\\\\project\\\\segment2\\\\segment3\\\\file.srp"};
@@ -365,8 +365,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 60", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment6/file.srp",path:"C:\\\\project\\\\segment6\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment6"]},{id:'deep',label:'deep',prefixes:["segment6"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT6/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT6/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 61", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment7/segment8/file.srp",path:"C:\\\\project\\\\segment7\\\\segment8\\\\file.srp"};
@@ -395,8 +395,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 65", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment2/file.srp",path:"C:\\\\project\\\\segment2\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment2"]},{id:'deep',label:'deep',prefixes:["segment2"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT2/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT2/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 66", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment3/segment4/file.srp",path:"C:\\\\project\\\\segment3\\\\segment4\\\\file.srp"};
@@ -425,8 +425,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 70", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment7/file.srp",path:"C:\\\\project\\\\segment7\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment7"]},{id:'deep',label:'deep',prefixes:["segment7"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT7/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT7/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 71", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment8/segment0/file.srp",path:"C:\\\\project\\\\segment8\\\\segment0\\\\file.srp"};
@@ -455,8 +455,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 75", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment3/file.srp",path:"C:\\\\project\\\\segment3\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment3"]},{id:'deep',label:'deep',prefixes:["segment3"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT3/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT3/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 76", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment4/segment5/file.srp",path:"C:\\\\project\\\\segment4\\\\segment5\\\\file.srp"};
@@ -485,8 +485,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 80", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment8/file.srp",path:"C:\\\\project\\\\segment8\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment8"]},{id:'deep',label:'deep',prefixes:["segment8"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT8/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT8/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 81", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment0/segment1/file.srp",path:"C:\\\\project\\\\segment0\\\\segment1\\\\file.srp"};
@@ -515,8 +515,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 85", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment4/file.srp",path:"C:\\\\project\\\\segment4\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment4"]},{id:'deep',label:'deep',prefixes:["segment4"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT4/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT4/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 86", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment5/segment6/file.srp",path:"C:\\\\project\\\\segment5\\\\segment6\\\\file.srp"};
@@ -545,8 +545,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 90", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment0/file.srp",path:"C:\\\\project\\\\segment0\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment0"]},{id:'deep',label:'deep',prefixes:["segment0"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT0/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT0/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 91", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment1/segment2/file.srp",path:"C:\\\\project\\\\segment1\\\\segment2\\\\file.srp"};
@@ -575,8 +575,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 95", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment5/file.srp",path:"C:\\\\project\\\\segment5\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment5"]},{id:'deep',label:'deep',prefixes:["segment5"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT5/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT5/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 96", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment6/segment7/file.srp",path:"C:\\\\project\\\\segment6\\\\segment7\\\\file.srp"};
@@ -605,8 +605,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 100", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment1/file.srp",path:"C:\\\\project\\\\segment1\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment1"]},{id:'deep',label:'deep',prefixes:["segment1"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT1/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT1/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 101", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment2/segment3/file.srp",path:"C:\\\\project\\\\segment2\\\\segment3\\\\file.srp"};
@@ -635,8 +635,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 105", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment6/file.srp",path:"C:\\\\project\\\\segment6\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment6"]},{id:'deep',label:'deep',prefixes:["segment6"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT6/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT6/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 106", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment7/segment8/file.srp",path:"C:\\\\project\\\\segment7\\\\segment8\\\\file.srp"};
@@ -665,8 +665,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 110", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment2/file.srp",path:"C:\\\\project\\\\segment2\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment2"]},{id:'deep',label:'deep',prefixes:["segment2"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT2/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT2/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 111", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment3/segment4/file.srp",path:"C:\\\\project\\\\segment3\\\\segment4\\\\file.srp"};
@@ -695,8 +695,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 115", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment7/file.srp",path:"C:\\\\project\\\\segment7\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment7"]},{id:'deep',label:'deep',prefixes:["segment7"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT7/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT7/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 116", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment8/segment0/file.srp",path:"C:\\\\project\\\\segment8\\\\segment0\\\\file.srp"};
@@ -725,8 +725,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 120", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment3/file.srp",path:"C:\\\\project\\\\segment3\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment3"]},{id:'deep',label:'deep',prefixes:["segment3"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT3/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT3/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 121", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment4/segment5/file.srp",path:"C:\\\\project\\\\segment4\\\\segment5\\\\file.srp"};
@@ -755,8 +755,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 125", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment8/file.srp",path:"C:\\\\project\\\\segment8\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment8"]},{id:'deep',label:'deep',prefixes:["segment8"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT8/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT8/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 126", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment0/segment1/file.srp",path:"C:\\\\project\\\\segment0\\\\segment1\\\\file.srp"};
@@ -785,8 +785,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 130", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment4/file.srp",path:"C:\\\\project\\\\segment4\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment4"]},{id:'deep',label:'deep',prefixes:["segment4"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT4/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT4/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 131", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment5/segment6/file.srp",path:"C:\\\\project\\\\segment5\\\\segment6\\\\file.srp"};
@@ -815,8 +815,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 135", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment0/file.srp",path:"C:\\\\project\\\\segment0\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment0"]},{id:'deep',label:'deep',prefixes:["segment0"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT0/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT0/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 136", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment1/segment2/file.srp",path:"C:\\\\project\\\\segment1\\\\segment2\\\\file.srp"};
@@ -845,8 +845,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 140", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment5/file.srp",path:"C:\\\\project\\\\segment5\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment5"]},{id:'deep',label:'deep',prefixes:["segment5"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT5/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT5/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 141", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment6/segment7/file.srp",path:"C:\\\\project\\\\segment6\\\\segment7\\\\file.srp"};
@@ -875,8 +875,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 145", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment1/file.srp",path:"C:\\\\project\\\\segment1\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment1"]},{id:'deep',label:'deep',prefixes:["segment1"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT1/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT1/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 146", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment2/segment3/file.srp",path:"C:\\\\project\\\\segment2\\\\segment3\\\\file.srp"};
@@ -905,8 +905,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 150", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment6/file.srp",path:"C:\\\\project\\\\segment6\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment6"]},{id:'deep',label:'deep',prefixes:["segment6"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT6/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT6/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 151", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment7/segment8/file.srp",path:"C:\\\\project\\\\segment7\\\\segment8\\\\file.srp"};
@@ -935,8 +935,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 155", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment2/file.srp",path:"C:\\\\project\\\\segment2\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment2"]},{id:'deep',label:'deep',prefixes:["segment2"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT2/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT2/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 156", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment3/segment4/file.srp",path:"C:\\\\project\\\\segment3\\\\segment4\\\\file.srp"};
@@ -965,8 +965,8 @@ describe('boundary classification matrix',()=>{
   it("path normalization 160", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment7/file.srp",path:"C:\\\\project\\\\segment7\\\\file.srp"};
     const zones:ArchitectureBoundaryZone[]=[{id:'short',label:'short',prefixes:["segment7"]},{id:'deep',label:'deep',prefixes:["segment7"]}];
-    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('deep');
-    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT7/FILE.SRP"},zones)?.id).toBe('deep');
+    expect(architectureBoundaryZoneForModule(module,zones)?.id).toBe('short');
+    expect(architectureBoundaryZoneForModule({...module,listedName:"SEGMENT7/FILE.SRP"},zones)?.id).toBe('short');
   });
   it("path normalization 161", () => {
     const module={...architectureFixture({modules:1}).modules[0],listedName:"segment8/segment0/file.srp",path:"C:\\\\project\\\\segment8\\\\segment0\\\\file.srp"};

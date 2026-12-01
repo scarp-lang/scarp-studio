@@ -368,7 +368,10 @@ function formatText(rows: readonly ReportRow[], includeHeaders: boolean): string
       if (includeHeaders) output.push('[' + row.section.toUpperCase() + ']');
       last = row.section;
     }
-    output.push(textLine(row.fields));
+    // Human-oriented text shows metric=value, while structured formats retain fields.
+    if (row.section === 'summary') output.push(safeCell(row.fields.metric) + '=' + safeCell(row.fields.value));
+    else if (row.section === 'coverage') output.push('Coverage · ' + textLine(row.fields));
+    else output.push(textLine(row.fields));
   }
   return output.join('\n');
 }
