@@ -12,6 +12,7 @@ import {
   type ArchitectureSymbol,
   type WorkspaceArchitecture,
 } from './workspaceArchitecture';
+import { escapeReportMarkdownCell, fitReportRows, quoteReportCsvCell } from './boundedReportOutput';
 
 /**
  * Portable, bounded reports for the read-only Workspace Architecture model.
@@ -368,13 +369,16 @@ function formatText(rows: readonly ReportRow[], includeHeaders: boolean): string
       if (includeHeaders) output.push('[' + row.section.toUpperCase() + ']');
       last = row.section;
     }
-    output.push(textLine(row.fields));
+    // Human-oriented text shows metric=value, while structured formats retain fields.
+    if (row.section === 'summary') output.push(safeCell(row.fields.metric) + '=' + safeCell(row.fields.value));
+    else if (row.section === 'coverage') output.push('Coverage · ' + textLine(row.fields));
+    else output.push(textLine(row.fields));
   }
   return output.join('\n');
 }
 
 function markdownEscape(value: unknown): string {
-  return safeCell(value).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
+  return escapeReportMarkdownCell(safeCell(value));
 }
 
 function formatMarkdown(rows: readonly ReportRow[], includeHeaders: boolean): string {
@@ -399,8 +403,7 @@ function formatMarkdown(rows: readonly ReportRow[], includeHeaders: boolean): st
 }
 
 function csvCell(value: unknown): string {
-  const text = safeCell(value).replace(/\r?\n/g, ' ');
-  return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  return quoteReportCsvCell(typeof value === 'number' ? value : safeCell(value));
 }
 
 function formatCsv(rows: readonly ReportRow[], includeHeaders: boolean): string {
@@ -422,15 +425,6 @@ function formatJson(rows: readonly ReportRow[]): string {
     grouped[row.section] = list;
   }
   return JSON.stringify(grouped, null, 2);
-}
-
-function boundedOutput(text: string): { text: string; truncated: boolean } {
-  if (text.length <= MAX_ARCHITECTURE_REPORT_UNITS) return { text, truncated: false };
-  return {
-    text: text.slice(0, MAX_ARCHITECTURE_REPORT_UNITS - 80) +
-      '\n… report output stopped at the 512 Ki UTF-16 safety limit …',
-    truncated: true,
-  };
 }
 
 export function architectureReportSectionLabel(section: ArchitectureReportSection): string {
@@ -470,23 +464,26 @@ export function buildArchitectureReport(
   const includePaths = options.includePaths ?? DEFAULT_ARCHITECTURE_REPORT_OPTIONS.includePaths;
   const maxRows = clampRows(options.maxRows ?? DEFAULT_ARCHITECTURE_REPORT_OPTIONS.maxRows);
   const collected = collectRows(architecture, sections, includeIds, includePaths, maxRows);
-  let text = '';
-  if (format === 'text') text = formatText(collected.rows, includeHeaders);
-  else if (format === 'markdown') text = formatMarkdown(collected.rows, includeHeaders);
-  else if (format === 'csv') text = formatCsv(collected.rows, includeHeaders);
-  else text = formatJson(collected.rows);
-  const bounded = boundedOutput(text);
-  const omittedRows = Math.max(0, collected.total - collected.rows.length);
+  const serialize = (rows: readonly ReportRow[]): string => {
+    if (format === 'text') return formatText(rows, includeHeaders);
+    if (format === 'markdown') return formatMarkdown(rows, includeHeaders);
+    if (format === 'csv') return formatCsv(rows, includeHeaders);
+    return formatJson(rows);
+  };
+  const bounded = fitReportRows(collected.rows, serialize, MAX_ARCHITECTURE_REPORT_UNITS);
+  const rowLimitOmissions = Math.max(0, collected.total - collected.rows.length);
+  const outputLimitOmissions = collected.rows.length - bounded.rows;
+  const omittedRows = rowLimitOmissions + outputLimitOmissions;
   const truncated = omittedRows > 0 || bounded.truncated;
   const warnings: string[] = [];
-  if (omittedRows) warnings.push(omittedRows + ' report rows omitted by the selected row limit');
-  if (bounded.truncated) warnings.push('formatted output reached the 512 Ki UTF-16 limit');
+  if (rowLimitOmissions) warnings.push(rowLimitOmissions + ' report rows omitted by the selected row limit');
+  if (outputLimitOmissions) warnings.push(outputLimitOmissions + ' report rows omitted by the 512 Ki UTF-16 limit');
   if (!architecture.summary.complete) warnings.push('architecture coverage is incomplete within editor bounds');
   return Object.freeze({
     text: bounded.text,
     format,
     sections: Object.freeze(sections),
-    rows: collected.rows.length,
+    rows: bounded.rows,
     truncated,
     omittedRows,
     warning: warnings.length ? warnings.join('; ') + '.' : null,

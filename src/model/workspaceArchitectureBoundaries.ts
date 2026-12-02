@@ -7,10 +7,26 @@ export interface ArchitectureBoundaryViolation { readonly id:string; readonly ed
 export interface ArchitectureBoundaryResult { readonly violations:readonly ArchitectureBoundaryViolation[]; readonly checkedEdges:number; readonly classifiedModules:number; readonly unclassifiedModules:readonly string[]; readonly denied:number; readonly allowed:number; }
 function normalizePath(value:string):string { return value.replace(/\\/g,'/').replace(/^\.\//,'').replace(/\/+/g,'/').toLowerCase(); }
 function moduleKey(module:ArchitectureModule):string { return normalizePath(module.listedName??module.path??module.name); }
-export function architectureBoundaryZoneForModule(module:ArchitectureModule,zones:readonly ArchitectureBoundaryZone[]):ArchitectureBoundaryZone|null {
-  const key=moduleKey(module); let best:{zone:ArchitectureBoundaryZone;length:number}|null=null;
-  for(const zone of zones.slice(0,MAX_BOUNDARY_ZONES))for(const prefix of zone.prefixes){const normalized=normalizePath(prefix).replace(/\/$/,'');if(!normalized)continue;if(key===normalized||key.startsWith(normalized+'/'))if(!best||normalized.length>best.length)best={zone,length:normalized.length};}
-  return best?.zone??null;
+export function architectureBoundaryZoneForModule(
+  module: ArchitectureModule, zones: readonly ArchitectureBoundaryZone[],
+): ArchitectureBoundaryZone | null {
+  const key = moduleKey(module);
+  let best: { zone: ArchitectureBoundaryZone; length: number } | null = null;
+  for (const zone of zones.slice(0, MAX_BOUNDARY_ZONES)) {
+    for (const prefix of zone.prefixes) {
+      const normalized = normalizePath(prefix).replace(/\/$/, '');
+      // '.' is a direct project-root listing, never an arbitrary descendant.
+      if (normalized === '.') {
+        if (module.listedName !== null && key && !key.includes('/') && !key.includes(':') && !best)
+          best = { zone, length: 0 };
+        continue;
+      }
+      if (!normalized || (key !== normalized && !key.startsWith(normalized + '/'))) continue;
+      // On equal specificity the first policy rule wins, consistently.
+      if (!best || normalized.length > best.length) best = { zone, length: normalized.length };
+    }
+  }
+  return best?.zone ?? null;
 }
 export function deriveArchitectureBoundaryZones(architecture:WorkspaceArchitecture):ArchitectureBoundaryZone[] {
   const roots=new Set<string>(); for(const module of architecture.modules){const key=normalizePath(module.listedName??module.name);roots.add(key.includes('/')?key.split('/')[0]:'(root)');}

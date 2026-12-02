@@ -34,7 +34,7 @@ describe('workspace architecture graph construction', () => {
     const fixture = smallArchitectureFixture();
     const architecture = fixture.architecture;
 
-    expect(architecture.modules.map(item => item.documentId)).toEqual(['main', 'service', 'util', 'alt']);
+    expect(architecture.modules.map(item => item.documentId)).toEqual(['alt', 'main', 'service', 'util']);
     expect(architecture.summary.moduleCount).toBe(4);
     expect(architecture.summary.symbolCount).toBeGreaterThanOrEqual(9);
     expect(architecture.summary.functionCount).toBeGreaterThanOrEqual(8);

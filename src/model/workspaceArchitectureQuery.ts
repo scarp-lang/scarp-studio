@@ -133,7 +133,6 @@ function unescapeQuoted(value: string): string {
 function scanToken(source: string, start: number): { raw: string; end: number; quoted: boolean; closed: boolean } {
   let index = start;
   let quoted = false;
-  let closed = true;
   let escaped = false;
   while (index < source.length) {
     const char = source[index];
@@ -149,15 +148,13 @@ function scanToken(source: string, start: number): { raw: string; end: number; q
     }
     if (char === '"') {
       quoted = !quoted;
-      if (!quoted) closed = true;
       index++;
       continue;
     }
     if (!quoted && /\s/.test(char)) break;
-    if (quoted) closed = false;
     index++;
   }
-  return { raw: source.slice(start, index), end: index, quoted: source.slice(start, index).includes('"'), closed };
+  return { raw: source.slice(start, index), end: index, quoted: source.slice(start, index).includes('"'), closed: !quoted };
 }
 
 function splitField(raw: string): { field: string | null; value: string } {
@@ -187,6 +184,10 @@ export function parseArchitectureQuery(input: string): ArchitectureQuery {
   const source = input.slice(0, MAX_ARCHITECTURE_QUERY_UNITS);
   const issues: ArchitectureQueryIssue[] = [];
   const terms: ArchitectureQueryTerm[] = [];
+  if (input.length > source.length) {
+    issues.push({ offset: source.length, length: input.length - source.length,
+      message: 'Architecture query source limit reached; remaining input was not parsed.' });
+  }
   let index = 0;
   while (index < source.length && terms.length < MAX_ARCHITECTURE_QUERY_TERMS) {
     while (index < source.length && /\s/.test(source[index])) index++;
@@ -206,6 +207,12 @@ export function parseArchitectureQuery(input: string): ArchitectureQuery {
       } else field = normalizedField as ArchitectureQueryField;
     }
     const normalized = normalizeValue(split.value);
+    const decoded = split.value.startsWith('"') && split.value.endsWith('"')
+      ? unescapeQuoted(split.value.slice(1, -1)) : split.value;
+    if (decoded.length > MAX_ARCHITECTURE_QUERY_TOKEN_UNITS) {
+      issues.push({ offset: start, length: token.end - start,
+        message: 'Architecture query token limit reached; the value was truncated.' });
+    }
     if (!normalized.valid || !token.closed) {
       issues.push({ offset: start, length: Math.max(1, token.end - start), message: 'Unclosed or malformed quoted query term.' });
     }
@@ -215,6 +222,7 @@ export function parseArchitectureQuery(input: string): ArchitectureQuery {
     }
     terms.push(Object.freeze({ raw: token.raw, value: normalized.value, field, negated, quoted: normalized.quoted }));
   }
+  while (index < source.length && /\s/.test(source[index])) index++;
   if (index < source.length) {
     issues.push({ offset: index, length: source.length - index, message: 'Architecture query term limit reached.' });
   }
@@ -260,7 +268,7 @@ function moduleItems(architecture: WorkspaceArchitecture): ArchitectureSearchIte
     const detail = module.symbolIds.length + ' declarations · ' + module.callSiteIds.length + ' calls · ' +
       counts.incoming + ' in / ' + counts.outgoing + ' out' + (module.incomplete ? ' · partial' : '');
     return Object.freeze({
-      id: 'module:' + module.id,
+      id: module.id,
       kind: 'module' as const,
       label,
       detail,
@@ -291,7 +299,7 @@ function symbolItems(architecture: WorkspaceArchitecture): ArchitectureSearchIte
     const detail = SYMBOL_KIND_LABELS[symbol.kind] + ' · ' + owner + ':' + symbol.line +
       ' · ' + symbol.scope + (symbol.visibility === 'public' ? ' · pub' : '') + (symbol.pure ? ' · pure' : '');
     return Object.freeze({
-      id: 'symbol:' + symbol.id,
+      id: symbol.id,
       kind: 'symbol' as const,
       label: symbol.name,
       detail,
@@ -321,7 +329,7 @@ function callItems(architecture: WorkspaceArchitecture): ArchitectureSearchItem[
     const detail = architectureCallStatusLabel(site.status) + ' · ' + owner + ':' + site.line +
       ' · ' + site.candidateSymbolIds.length + ' candidate' + (site.candidateSymbolIds.length === 1 ? '' : 's');
     return Object.freeze({
-      id: 'call:' + site.id,
+      id: site.id,
       kind: 'call' as const,
       label: site.name,
       detail,
@@ -351,7 +359,7 @@ function importItems(architecture: WorkspaceArchitecture): ArchitectureSearchIte
     const detail = edge.status + ' · ' + owner + ':' + edge.line + (target ? ' → ' + target : '') +
       (edge.alias ? ' · as ' + edge.alias : '');
     return Object.freeze({
-      id: 'import:' + edge.id,
+      id: edge.id,
       kind: 'import' as const,
       label: edge.specifier,
       detail,
@@ -380,7 +388,7 @@ function cycleItems(architecture: WorkspaceArchitecture): ArchitectureSearchItem
     const names = cycle.memberIds.map(id => architectureNodeLabel(architecture, id));
     const detail = cycle.kind + ' cycle · ' + cycle.size + ' member' + (cycle.size === 1 ? '' : 's');
     return Object.freeze({
-      id: 'cycle:' + cycle.id,
+      id: cycle.id,
       kind: 'cycle' as const,
       label: names.join(' → '),
       detail,

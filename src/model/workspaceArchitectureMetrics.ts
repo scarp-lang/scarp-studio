@@ -397,6 +397,16 @@ export function compareModuleArchitectureMetrics(
     const oldMetric = before.modules.find(item => item.moduleId === id) ?? null;
     const newMetric = after.modules.find(item => item.moduleId === id) ?? null;
     const deltas = oldMetric && newMetric ? [
+      // Track inventory and size, not merely derived coupling and graph topology.
+      delta('declarations', oldMetric.declarations, newMetric.declarations),
+      delta('functions', oldMetric.functions, newMetric.functions),
+      delta('sourceUnits', oldMetric.sourceUnits, newMetric.sourceUnits),
+      delta('incomingImports', oldMetric.incomingImports, newMetric.incomingImports),
+      delta('outgoingImports', oldMetric.outgoingImports, newMetric.outgoingImports),
+      delta('incomingCallModules', oldMetric.incomingCallModules, newMetric.incomingCallModules),
+      delta('outgoingCallModules', oldMetric.outgoingCallModules, newMetric.outgoingCallModules),
+      delta('importCycleCount', oldMetric.importCycleCount, newMetric.importCycleCount),
+      delta('callCycleCount', oldMetric.callCycleCount, newMetric.callCycleCount),
       delta('afferentCoupling', oldMetric.afferentCoupling, newMetric.afferentCoupling),
       delta('efferentCoupling', oldMetric.efferentCoupling, newMetric.efferentCoupling),
       delta('instability', oldMetric.instability, newMetric.instability),

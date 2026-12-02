@@ -100,7 +100,8 @@ describe('workspace architecture snapshot comparison user flows', () => {
     const before = captureArchitectureSnapshot(beforeFixture.architecture, 'Before', 1);
     const after = captureArchitectureSnapshot(afterFixture.architecture, 'After', 2);
     const diff = compareArchitectureSnapshots(before, after);
-    const changedSymbolIds = diff.items.filter(item => item.entity === 'symbol').map(item => item.id);
+    const changedSymbolIds = diff.items.filter(item => item.entity === 'symbol' && item.kind !== 'removed')
+      .map(item => item.entityId);
     const report = buildSelectedArchitectureReport(afterFixture.architecture, { symbolIds: changedSymbolIds }, {
       format: 'markdown', sections: ['symbols'], includeIds: true,
     });

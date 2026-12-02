@@ -201,8 +201,8 @@ function traversalEdges(architecture: WorkspaceArchitecture, rootKind: ImpactTar
   }
   if (options.edgeMode !== 'imports') {
     for (const edge of architecture.callEdges) {
-      if (!options.includeAmbiguousCalls && (edge.status === 'multiple-candidates' ||
-          edge.status === 'non-function-shadow' || edge.status === 'index-incomplete')) continue;
+      // Keep ambiguous call observations until traversal so exclusions create
+      // an explainable boundary rather than silently disappearing.
       if (rootKind === 'symbol') {
         if (!edge.fromSymbolId) continue;
         edges.push({
@@ -319,6 +319,7 @@ function traverseDirection(
         continue;
       }
       if (!options.includeAmbiguousCalls && edge.kind === 'call' && edge.ambiguous) {
+        limited = true;
         boundaries.push(Object.freeze({
           id: JSON.stringify(['impact-boundary', direction, edge.id, 'ambiguous']),
           reason: 'ambiguous-call-excluded', fromId: edge.from, toId: edge.to, edgeId: edge.id,

@@ -110,6 +110,8 @@ export type ArchitectureDiffEntity = 'module' | 'symbol' | 'call' | 'import' | '
 
 export interface ArchitectureDiffItem {
   readonly id: string;
+  /** Stable entity ID, independent from this unique diff-row ID. */
+  readonly entityId: string;
   readonly entity: ArchitectureDiffEntity;
   readonly kind: ArchitectureDiffKind;
   readonly label: string;
@@ -389,6 +391,7 @@ function appendDescriptorDiff<T extends { id: string }>(
     const labelSource = newItem ?? oldItem!;
     items.push(Object.freeze({
       id: JSON.stringify(['architecture-diff', descriptor.entity, kind, id]),
+      entityId: id,
       entity: descriptor.entity,
       kind,
       label: descriptor.label(labelSource),

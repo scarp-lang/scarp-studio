@@ -1,4 +1,15 @@
 import { useDeferredValue, useMemo, useState } from 'react';
+import { EMPTY_TRIAGE_LEDGER } from '../model/workspaceArchitectureTriage';
+import { EMPTY_MANUAL_VERIFICATION_LEDGER } from '../model/workspaceArchitectureManualVerification';
+import { EMPTY_TRIAGE_BASELINE_STORE } from '../model/workspaceArchitectureTriageBaseline';
+import { EMPTY_GRAPH_HISTORY_STORE } from '../model/workspaceArchitectureGraphHistory';
+import { EMPTY_RELEASE_EVIDENCE_STORE } from '../model/workspaceArchitectureReleaseEvidence';
+import { EMPTY_ARCHITECTURE_WATCHLIST } from '../model/workspaceArchitectureWatchlist';
+import { WorkspaceArchitectureWatchlistPanel } from './WorkspaceArchitectureWatchlistPanel';
+import { WorkspaceArchitectureReleaseReviewPanel } from './WorkspaceArchitectureReleaseReviewPanel';
+import { WorkspaceArchitectureTriagePanel } from './WorkspaceArchitectureTriagePanel';
+import { WorkspaceArchitectureVerificationPanel } from './WorkspaceArchitectureVerificationPanel';
+import { WorkspaceArchitectureGraphPanel } from './WorkspaceArchitectureGraphPanel';
 import type { StudioDocument } from '../model/documents';
 import type { ListedProjectSource } from '../model/projectQuickOpen';
 import {
@@ -65,7 +76,7 @@ import { architectureRoutePathText, architectureRouteSummary, findArchitectureRo
 import type { InsightNavigation } from './SourceInsightsPanel';
 
 const SEARCH_KINDS: readonly ArchitectureSearchKind[] = ['module', 'symbol', 'call', 'import', 'cycle', 'hotspot'];
-const TABS = ['overview', 'search', 'review', 'impact', 'routes', 'snapshots', 'report'] as const;
+const TABS = ['overview', 'graph', 'search', 'review', 'triage', 'verification', 'release', 'watchlist', 'impact', 'routes', 'snapshots', 'report'] as const;
 type ArchitectureTab = typeof TABS[number];
 
 interface Props {
@@ -82,6 +93,11 @@ function tabLabel(tab: ArchitectureTab): string {
     case 'overview': return 'Overview';
     case 'search': return 'Search';
     case 'review': return 'Review';
+    case 'graph': return 'Graph';
+    case 'triage': return 'Triage';
+    case 'verification': return 'Test plan';
+    case 'release': return 'Pre-release';
+    case 'watchlist': return 'Watchlist';
     case 'impact': return 'Impact';
     case 'routes': return 'Routes';
     case 'snapshots': return 'Snapshots';
@@ -446,12 +462,20 @@ export function WorkspaceArchitecturePanel({
 }: Props) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [tab, setTab] = useState<ArchitectureTab>('overview');
+  const [triageLedger, setTriageLedger] = useState(EMPTY_TRIAGE_LEDGER);
+  const [triageBaselines, setTriageBaselines] = useState(EMPTY_TRIAGE_BASELINE_STORE);
+  const [manualVerificationLedger, setManualVerificationLedger] = useState(EMPTY_MANUAL_VERIFICATION_LEDGER);
+  const [graphHistory, setGraphHistory] = useState(EMPTY_GRAPH_HISTORY_STORE);
+  const [releaseEvidenceStore, setReleaseEvidenceStore] = useState(EMPTY_RELEASE_EVIDENCE_STORE);
+  const [watchlistStore, setWatchlistStore] = useState(EMPTY_ARCHITECTURE_WATCHLIST);
   const deferredDocuments = useDeferredValue(documents);
   const deferredListed = useDeferredValue(listed);
   const architecture = useMemo(() => expanded
     ? buildWorkspaceArchitecture(deferredDocuments, deferredListed, activeId)
     : null, [expanded, deferredDocuments, deferredListed, activeId]);
-  const stale = architecture ? architecture.documents.some(captured => {
+  const triageReview = useMemo(() => architecture && tab === 'triage'
+    ? reviewWorkspaceArchitecture(architecture) : null, [architecture, tab]);
+  const stale = architecture ? deferredListed !== listed || architecture.documents.some(captured => {
     const current = documents.find(document => document.id === captured.id);
     return !current || current.revision !== captured.revision || current.content !== captured.content;
   }) || architecture.documents.length !== documents.length : false;
@@ -471,11 +495,26 @@ export function WorkspaceArchitecturePanel({
           {TABS.map(value => <button type="button" role="tab" key={value} aria-selected={tab === value}
             onClick={() => setTab(value)}>{tabLabel(value)}</button>)}
         </div>
-        {stale && <p className="sidebar-note" role="status">An editor update is newer than this deferred architecture view. Navigation stays guarded until the next render catches up.</p>}
+        <p className="sidebar-note" role="status">{stale
+          ? 'An editor update is newer than this deferred architecture view. Navigation stays guarded until the next render catches up.'
+          : 'Architecture observations are current for the captured open sources and Explorer listing.'}</p>
         {tab === 'overview' && <ArchitectureOverview architecture={architecture} />}
-        {tab === 'search' && <ArchitectureSearch architecture={architecture} documents={documents} busy={busy} onNavigate={onNavigate} />}
-        {tab === 'review' && <ArchitectureReviewView architecture={architecture} documents={documents} busy={busy} onNavigate={onNavigate} />}
-        {tab === 'impact' && <ArchitectureImpact architecture={architecture} documents={documents} busy={busy} onNavigate={onNavigate} />}
+        {tab === 'search' && <ArchitectureSearch architecture={architecture} documents={documents} busy={busy || stale} onNavigate={onNavigate} />}
+        {tab === 'review' && <ArchitectureReviewView architecture={architecture} documents={documents} busy={busy || stale} onNavigate={onNavigate} />}
+        {tab === 'graph' && <WorkspaceArchitectureGraphPanel architecture={architecture} documents={documents}
+          busy={busy || stale} stale={stale} history={graphHistory} onHistoryChange={setGraphHistory}
+          onNavigate={onNavigate} />}
+        {tab === 'triage' && triageReview && <WorkspaceArchitectureTriagePanel
+          review={triageReview} ledger={triageLedger} baselines={triageBaselines}
+          stale={stale} onLedgerChange={setTriageLedger} onBaselinesChange={setTriageBaselines} />}
+        {tab === 'verification' && <WorkspaceArchitectureVerificationPanel architecture={architecture} stale={stale}
+          ledger={manualVerificationLedger} onLedgerChange={setManualVerificationLedger} />}
+        {tab === 'release' && <WorkspaceArchitectureReleaseReviewPanel architecture={architecture} stale={stale}
+          triageLedger={triageLedger} manualLedger={manualVerificationLedger}
+          evidenceStore={releaseEvidenceStore} onEvidenceStoreChange={setReleaseEvidenceStore} />}
+        {tab === 'watchlist' && <WorkspaceArchitectureWatchlistPanel architecture={architecture} stale={stale}
+          store={watchlistStore} onStoreChange={setWatchlistStore} />}
+        {tab === 'impact' && <ArchitectureImpact architecture={architecture} documents={documents} busy={busy || stale} onNavigate={onNavigate} />}
         {tab === 'routes' && <ArchitectureRoutes architecture={architecture} />}
         {tab === 'snapshots' && <ArchitectureSnapshots architecture={architecture} />}
         {tab === 'report' && <ArchitectureReportView architecture={architecture} />}
