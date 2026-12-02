@@ -1,0 +1,27 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildStack, classifyCI, reportStack } from './audit-pr-stack.mjs';
+const repo = {full_name:'scarp-lang/scarp-studio'};
+const sha = n => n.toString(16).padStart(40,'0');
+const pr = (number, head, base, parent=0, options={}) => ({number,head:{ref:head,sha:sha(number),repo},base:{ref:base,sha:sha(parent),repo},draft:false,...options});
+const p1=pr(107,'settings','main'),p2=pr(179,'governance','settings',107),p3=pr(180,'architecture','governance',179);
+const run = (n, commit, opts={}) => ({id:n,run_number:n,head_sha:sha(commit),event:'pull_request',name:'Scarp Studio CI',status:'completed',conclusion:'success',...opts});
+
+test('orders stack parent first irrespective of inventory order',()=>assert.deepEqual(buildStack([p3,p1,p2],180).stack.map(p=>p.number),[107,179,180]));
+test('blocks absent parent',()=>assert.match(buildStack([p1,p3],180).blockers[0],/missing/));
+test('blocks ambiguous parent',()=>assert.match(buildStack([p1,p2,p3,pr(181,'governance','main')],180).blockers[0],/ambiguous/));
+test('ignores same-named fork head as parent',()=>{const f=pr(181,'governance','main');f.head={...f.head,repo:{full_name:'other/scarp-studio'}};assert.equal(buildStack([p1,p2,p3,f],180).blockers.length,0)});
+test('blocks stale parent head',()=>assert.match(buildStack([p1,p2,pr(180,'architecture','governance',7)],180).blockers[0],/base SHA/));
+test('blocks dependency cycle',()=>assert.match(buildStack([pr(1,'a','b',2),pr(2,'b','a',1)],1).blockers[0],/cycle/));
+test('rejects duplicate PR numbers',()=>assert.throws(()=>buildStack([p1,p1],107),/Duplicate/));
+test('rejects missing target',()=>assert.throws(()=>buildStack([p1],180),/not found/));
+test('rejects malformed SHA',()=>assert.throws(()=>buildStack([{...p1,head:{...p1.head,sha:'bad'}}],107),/Malformed/));
+test('blocks foreign base',()=>assert.match(buildStack([{...p1,base:{...p1.base,repo:{full_name:'other/scarp-studio'}}}],107).blockers[0],/another repository/));
+test('requires exact head SHA',()=>assert.equal(classifyCI([run(1,179)],sha(180)).state,'missing'));
+test('ignores unrelated workflow and push event',()=>assert.equal(classifyCI([run(1,180,{event:'push'}),run(2,180,{name:'Other'})],sha(180)).state,'missing'));
+test('latest failure overrides older success',()=>assert.equal(classifyCI([run(2,180,{conclusion:'failure'}),run(1,180)],sha(180)).state,'not-passed'));
+test('latest in-progress run overrides previous success',()=>assert.equal(classifyCI([run(1,180),run(2,180,{status:'in_progress',conclusion:null})],sha(180)).state,'pending'));
+test('cancelled or skipped workflow is not success',()=>{for(const conclusion of ['cancelled','skipped','neutral',null])assert.equal(classifyCI([run(1,180,{conclusion})],sha(180)).state,'not-passed')});
+test('malformed run identity cannot pass',()=>assert.equal(classifyCI([run(1,180,{id:0})],sha(180)).state,'unknown'));
+test('report detects alternate root and never authorizes release',()=>{const runs=new Map([107,179,180].map(n=>[sha(n),[run(n,n)]]));const result=reportStack([p1,p2,p3,pr(90,'old-integration','main')],180,runs);assert.equal(result.automatedChecksClear,true);assert.equal(result.releaseAuthorized,false);assert.deepEqual(result.alternateMainTargets.map(p=>p.number),[90])});
+test('draft and missing CI independently block',()=>{const result=reportStack([{...p1,draft:true},p2,p3],180,new Map());assert.equal(result.automatedChecksClear,false);assert.ok(result.blockers.some(x=>x.includes('is draft')));assert.equal(result.blockers.filter(x=>x.includes('CI: missing')).length,3)});
