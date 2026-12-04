@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   SCARP_TOGGLE_LINE_COMMENT_ACTION_ID,
+  editorSourceMatchesSnapshot,
   isToggleScarpLineCommentShortcut,
   runToggleScarpLineComment,
   type StudioEditorCommandHost,
 } from './editorCommands';
 
-function model(value: string) {
-  return { getValue: () => value };
+function model(value: string, eol = '\n') {
+  return { getValue: () => value, getEOL: () => eol };
 }
 
 describe('isToggleScarpLineCommentShortcut', () => {
@@ -37,6 +38,40 @@ describe('isToggleScarpLineCommentShortcut', () => {
   it('rejects plain slash and Alt-modified slash', () => {
     expect(isToggleScarpLineCommentShortcut(event({ ctrlKey: false }))).toBe(false);
     expect(isToggleScarpLineCommentShortcut(event({ altKey: true }))).toBe(false);
+  });
+});
+
+describe('editorSourceMatchesSnapshot', () => {
+  it('accepts the exact current source without normalization', () => {
+    expect(editorSourceMatchesSnapshot(model('bind x = 1;'), 'bind x = 1;')).toBe(true);
+  });
+
+  it('accepts CRLF normalization performed by the Monaco model', () => {
+    expect(editorSourceMatchesSnapshot(
+      model('bind x = 1;\r\nprint(x);', '\r\n'),
+      'bind x = 1;\nprint(x);',
+    )).toBe(true);
+  });
+
+  it('accepts mixed source line endings when Monaco normalizes them uniformly', () => {
+    expect(editorSourceMatchesSnapshot(
+      model('a\nb\nc\nd', '\n'),
+      'a\r\nb\nc\rd',
+    )).toBe(true);
+  });
+
+  it('still rejects real content differences after EOL normalization', () => {
+    expect(editorSourceMatchesSnapshot(
+      model('bind x = 2;\nprint(x);', '\n'),
+      'bind x = 1;\r\nprint(x);',
+    )).toBe(false);
+  });
+
+  it('fails closed for an unexpected model EOL sequence', () => {
+    expect(editorSourceMatchesSnapshot(
+      model('a\nb', '\r'),
+      'a\r\nb',
+    )).toBe(false);
   });
 });
 

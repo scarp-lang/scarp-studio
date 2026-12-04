@@ -6,6 +6,7 @@ export interface StudioEditorAction {
 
 export interface StudioEditorModel {
   getValue(): string;
+  getEOL(): string;
 }
 
 export interface StudioEditorCommandHost {
@@ -15,6 +16,27 @@ export interface StudioEditorCommandHost {
 }
 
 export type ScarpEditorCommandResult = 'applied' | 'unavailable' | 'stale-source';
+
+function sourceWithModelEol(source: string, eol: string): string {
+  return source.replace(/\r\n|\r|\n/g, eol);
+}
+
+/**
+ * Monaco stores one model EOL sequence even when the loaded source used mixed
+ * line endings. Compare the exact logical text after applying that model EOL;
+ * content changes still fail closed, but CRLF/mixed-EOL normalization alone
+ * cannot create a false stale-source result.
+ */
+export function editorSourceMatchesSnapshot(
+  model: StudioEditorModel,
+  expectedSource: string,
+): boolean {
+  const actual = model.getValue();
+  if (actual === expectedSource) return true;
+  const eol = model.getEOL();
+  if (eol !== '\n' && eol !== '\r\n') return false;
+  return actual === sourceWithModelEol(expectedSource, eol);
+}
 
 export interface ScarpCommentShortcutEvent {
   key: string;
@@ -58,7 +80,7 @@ export async function runToggleScarpLineComment(
 ): Promise<ScarpEditorCommandResult> {
   if (!editor) return 'unavailable';
   const model = editor.getModel();
-  if (!model || model.getValue() !== expectedSource) return 'stale-source';
+  if (!model || !editorSourceMatchesSnapshot(model, expectedSource)) return 'stale-source';
   const action = editor.getAction(SCARP_TOGGLE_LINE_COMMENT_ACTION_ID);
   if (!action) return 'unavailable';
   editor.focus();
