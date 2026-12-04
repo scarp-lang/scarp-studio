@@ -33,9 +33,16 @@ export function editorSourceMatchesSnapshot(
 ): boolean {
   const actual = model.getValue();
   if (actual === expectedSource) return true;
+  // Monaco records a leading BOM separately and getValue() omits it by
+  // default. Treat that representation detail like EOL normalization rather
+  // than weakening comparison of the remaining source text.
+  const comparableSource = expectedSource.startsWith('\uFEFF')
+    ? expectedSource.slice(1)
+    : expectedSource;
+  if (actual === comparableSource) return true;
   const eol = model.getEOL();
   if (eol !== '\n' && eol !== '\r\n') return false;
-  return actual === sourceWithModelEol(expectedSource, eol);
+  return actual === sourceWithModelEol(comparableSource, eol);
 }
 
 export interface ScarpCommentShortcutEvent {

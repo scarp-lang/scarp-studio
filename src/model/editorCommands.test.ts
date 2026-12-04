@@ -60,6 +60,20 @@ describe('editorSourceMatchesSnapshot', () => {
     )).toBe(true);
   });
 
+  it('accepts a leading BOM omitted by Monaco getValue()', () => {
+    expect(editorSourceMatchesSnapshot(
+      model('bind x = 1;'),
+      '\uFEFFbind x = 1;',
+    )).toBe(true);
+  });
+
+  it('handles BOM omission together with Monaco EOL normalization', () => {
+    expect(editorSourceMatchesSnapshot(
+      model('a\r\nb\r\nc', '\r\n'),
+      '\uFEFFa\nb\r\nc',
+    )).toBe(true);
+  });
+
   it('still rejects real content differences after EOL normalization', () => {
     expect(editorSourceMatchesSnapshot(
       model('bind x = 2;\nprint(x);', '\n'),
