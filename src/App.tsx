@@ -628,8 +628,12 @@ export default function App() {
       return;
     }
     try {
-      const applied = await runToggleScarpLineComment(editor);
-      if (!applied) {
+      const result = await runToggleScarpLineComment(editor, current.content);
+      if (result === 'stale-source') {
+        setError('The Scarp editor is still synchronizing this source. Try Comment again.');
+        return;
+      }
+      if (result === 'unavailable') {
         setError('The Scarp line-comment editor action is unavailable.');
         return;
       }
