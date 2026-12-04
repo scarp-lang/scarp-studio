@@ -120,6 +120,7 @@ export function projectSourceBuffersChanged(
     return current.path !== previous.path ||
       current.content !== previous.content ||
       current.savedContent !== previous.savedContent ||
+      Boolean(current.utf8Bom) !== Boolean(previous.utf8Bom) ||
       current.revision !== previous.revision;
   });
 }

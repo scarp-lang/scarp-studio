@@ -3,7 +3,7 @@ import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { assertScarpSourceText } from '../model/sourceLimits';
 import { readScarpSource } from './sourceRead';
 import type { StudioDocument } from '../model/documents';
-import { isDirty, isScarpPath, sameFilePath } from '../model/documents';
+import { isDirty, isScarpPath, sameFilePath, sourceTextForDisk } from '../model/documents';
 import { isCurrentSaveAllSource } from '../model/saveSnapshotGuard';
 
 const scarpFilter = [{ name: 'Scarp source', extensions: ['srp'] }];
@@ -26,7 +26,9 @@ export async function writeSourceFile(
   otherOpenPaths: readonly string[] | (() => readonly string[]),
   isSnapshotCurrent?: () => boolean,
 ): Promise<string | null> {
-  assertScarpSourceText(document.content);
+  const sourceSnapshot = sourceTextForDisk(document, document.content);
+  const savedSnapshot = sourceTextForDisk(document, document.savedContent);
+  assertScarpSourceText(sourceSnapshot);
   // Native Save As dialogs and preflight disk reads yield control to the UI.
   // Abort if the original editor snapshot is no longer the user's current
   // save intent. A later edit must not trigger an older write.
@@ -63,7 +65,7 @@ export async function writeSourceFile(
   // Save As to a different path uses the OS dialog's overwrite confirmation.
   if (document.path !== null && sameFilePath(path, document.path)) {
     const diskContent = await readScarpSource(path);
-    if (diskContent !== document.savedContent) {
+    if (diskContent !== savedSnapshot) {
       throw new Error(
         'This file changed on disk since it was opened or saved. ' +
         'Use Save As with a different filename to preserve both versions.',
@@ -73,7 +75,7 @@ export async function writeSourceFile(
   // The previous on-disk snapshot check is asynchronous too. Keystrokes or
   // another tab activation during its read must not race an old save to disk.
   requireCurrentSnapshot();
-  await writeTextFile(path, document.content);
+  await writeTextFile(path, sourceSnapshot);
   // A successful write call does not prove that the file still contains this
   // snapshot: an external editor, sync client or filesystem race can alter
   // the path before Studio records it as clean. This read is bounded, validates
@@ -90,7 +92,7 @@ export async function writeSourceFile(
       'Reason: ' + detail,
     );
   }
-  if (diskAfterWrite !== document.content) {
+  if (diskAfterWrite !== sourceSnapshot) {
     throw new Error(
       'The destination changed during or immediately after saving: its disk contents ' +
       'do not match the source snapshot Studio wrote. The source was NOT marked saved; ' +

@@ -1,5 +1,5 @@
 import {
-  createUntitled, isDirty, markSaved, openedDocument, updateContent,
+  createUntitled, decodeDiskSourceText, isDirty, markSaved, openedDocument, updateContent,
   type StudioDocument,
 } from './documents';
 
@@ -60,6 +60,7 @@ export function isUnchangedSnapshot(
     current.name === snapshot.name &&
     current.content === snapshot.content &&
     current.savedContent === snapshot.savedContent &&
+    Boolean(current.utf8Bom) === Boolean(snapshot.utf8Bom) &&
     current.revision === snapshot.revision;
 }
 
@@ -141,12 +142,15 @@ function reduceEditorState(state: EditorState, action: EditorAction): EditorStat
       // switched-away tab. Keep this as a reducer-level safety invariant.
       if (!current?.path || state.activeId !== action.id ||
           !isUnchangedSnapshot(current, action.snapshot)) return state;
-      if (current.content === action.content && current.savedContent === action.content) return state;
+      const decoded = decodeDiskSourceText(action.content);
+      if (current.content === decoded.text && current.savedContent === decoded.text &&
+          Boolean(current.utf8Bom) === decoded.utf8Bom) return state;
       return {
         ...state,
         documents: state.documents.map((doc) =>
           doc.id === action.id
-            ? { ...doc, content: action.content, savedContent: action.content,
+            ? { ...doc, content: decoded.text, savedContent: decoded.text,
+                utf8Bom: decoded.utf8Bom || undefined,
                 revision: doc.revision + 1 }
             : doc,
         ),

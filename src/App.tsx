@@ -11,7 +11,6 @@ import { canApplyReplacementSnapshots, currentActiveDocument, editorReducer, ini
 import { pickSourcePath, saveAllModifiedSources, writeSourceFile } from './services/files';
 import { decidePickedSourceOpen } from './model/pickedSourceOpen';
 import { readScarpSource } from './services/sourceRead';
-import { editorContentAfterMonacoChange } from './model/editorContent';
 import { chooseSourceFolder, readFolderSource, scanSourceFolder, type ScarpProjectRoot } from './services/folders';
 import { disambiguateDocumentNames } from './model/documentLabels';
 import { saveChangesWorkspaceListing } from './model/workspaceSaveRefresh';
@@ -2627,13 +2626,7 @@ export default function App() {
                 theme={theme === 'dark' ? 'vs-dark' : 'vs'}
                 value={active.content}
                 onChange={(content) => {
-                  const mountedModel = mountedEditorDocumentId.current === active.id
-                    ? mountedEditor.current?.getModel()
-                    : null;
-                  const nextContent = editorContentAfterMonacoChange(
-                    content,
-                    mountedModel ? () => mountedModel.getValue(undefined, true) : null,
-                  );
+                  const nextContent = content ?? '';
                   const pending = pendingSearchLocation.current;
                   // Monaco may initialize a newly selected tab before its onMount.
                   // Keep the pending jump unless the destination text really changed.
