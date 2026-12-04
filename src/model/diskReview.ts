@@ -2,7 +2,7 @@ import {
   currentActiveDocument, hasUnchangedEditorSession, isUnchangedSnapshot,
   type EditorState,
 } from './editorState';
-import type { StudioDocument } from './documents';
+import { sourceTextForDisk, type StudioDocument } from './documents';
 import { lineBreakWidth, nextLineBreak } from './sourceLines';
 import { unicodeSafePreviewBounds, utf8ByteLength } from './utf8Text';
 
@@ -77,8 +77,10 @@ function excerpt(content: string, offset: number): string {
  * are UI-only. No arbitrary multiline diff allocation is required.
  */
 export function inspectDiskSnapshot(document: StudioDocument, diskContent: string): DiskReview {
-  const external = firstDifference(document.savedContent, diskContent);
-  const editor = firstDifference(document.content, diskContent);
+  const savedDiskText = sourceTextForDisk(document, document.savedContent);
+  const editorDiskText = sourceTextForDisk(document, document.content);
+  const external = firstDifference(savedDiskText, diskContent);
+  const editor = firstDifference(editorDiskText, diskContent);
   const editorDirty = document.content !== document.savedContent;
   const status: DiskReviewStatus = external === null
     ? 'unchanged'
@@ -91,13 +93,13 @@ export function inspectDiskSnapshot(document: StudioDocument, diskContent: strin
     status,
     diskBytes: utf8ByteLength(diskContent),
     editorDirty,
-    externalLine: external === null ? null : firstDifferentLine(document.savedContent, external),
-    editorLine: editor === null ? null : firstDifferentLine(document.content, editor),
-    savedExcerpt: external === null ? null : excerpt(document.savedContent, external),
+    externalLine: external === null ? null : firstDifferentLine(savedDiskText, external),
+    editorLine: editor === null ? null : firstDifferentLine(editorDiskText, editor),
+    savedExcerpt: external === null ? null : excerpt(savedDiskText, external),
     diskExcerpt: external === null
       ? (editor === null ? null : excerpt(diskContent, editor))
       : excerpt(diskContent, external),
-    editorExcerpt: editor === null ? null : excerpt(document.content, editor),
+    editorExcerpt: editor === null ? null : excerpt(editorDiskText, editor),
   };
 }
 

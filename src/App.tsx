@@ -5,7 +5,8 @@ import { ask, open } from '@tauri-apps/plugin-dialog';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
-  fileName, isDirty, sameFilePath, type StudioDocument,
+  decodeDiskSourceText, fileName, isDirty, sameFilePath, sourceTextForDisk,
+  type StudioDocument,
 } from './model/documents';
 import { canApplyReplacementSnapshots, currentActiveDocument, editorReducer, initialEditorState, isUnchangedSnapshot, sameOpenDocumentSnapshots, hasUnchangedEditorSession, type EditorAction } from './model/editorState';
 import { pickSourcePath, saveAllModifiedSources, writeSourceFile } from './services/files';
@@ -1415,7 +1416,10 @@ export default function App() {
         (item) => item.id === liveEditor.current.activeId,
       ) ?? null;
       source = runnableSource(selected);
-      expectedContent = selected!.savedContent;
+      // Native Run/Verify compares the exact saved disk snapshot before and
+      // after execution. Editor text excludes BOM metadata, so serialize it
+      // back here rather than falsely reporting a BOM-bearing source stale.
+      expectedContent = sourceTextForDisk(selected!, selected!.savedContent);
       const captured = captureVerifiedSource(selected);
       if (!captured) throw new Error('Save the Scarp source before Run or Verify.');
       verifiedSnapshot = captured;
@@ -1783,7 +1787,8 @@ export default function App() {
       if (!live || (hit.fromOpenTab
         ? !isCurrentSearchHit(live, hit.match)
         : live.content !== hit.match.sourceContent ||
-          live.savedContent !== hit.match.sourceContent)) {
+          live.savedContent !== hit.match.sourceContent ||
+          Boolean(live.utf8Bom) !== hit.utf8Bom)) {
         setError('This project search result is stale. Search again before navigating.');
         return;
       }
@@ -1816,7 +1821,8 @@ export default function App() {
         setError('The project or editor changed while opening this search hit. Search again.');
         return;
       }
-      if (content !== hit.match.sourceContent) {
+      const decoded = decodeDiskSourceText(content);
+      if (decoded.text !== hit.match.sourceContent || decoded.utf8Bom !== hit.utf8Bom) {
         setError('This Scarp source changed on disk after the search. Search again.');
         return;
       }
