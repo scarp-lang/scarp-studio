@@ -97,6 +97,7 @@ import { nextOutputPanelMode, revealOutputPanel, type OutputPanelMode } from './
 import { DEFAULT_WORKSPACE_LAYOUT, parseWorkspaceLayout, clampLayoutSize, EXPLORER_MIN, EXPLORER_MAX, OUTPUT_MIN, OUTPUT_MAX, type LayoutDimension } from './model/workspaceLayout';
 import { WorkspaceSplitter } from './components/WorkspaceSplitter';
 import { effectiveWorkspaceVisibility } from './model/workspaceFocus';
+import { runToggleScarpLineComment } from './model/editorCommands';
 
 type Theme = 'dark' | 'light';
 type FolderEntry = { name: string; path: string };
@@ -121,6 +122,7 @@ const studioCommands: readonly NavigationEntry[] = [
   { id: 'quick-open', label: 'Quick Open Tabs and Project Sources', detail: 'Ctrl+P' },
   { id: 'go-to-line', label: 'Go to Line and Column', detail: 'Ctrl+G' },
   { id: 'go-to-symbol', label: 'Go to Scarp Declaration in Current File', detail: 'Ctrl+Shift+O' },
+  { id: 'toggle-line-comment', label: 'Toggle Scarp Line Comment', detail: 'Ctrl+/' },
   { id: 'next-tab', label: 'Next Open Tab', detail: 'Ctrl+Tab' },
   { id: 'previous-tab', label: 'Previous Open Tab', detail: 'Ctrl+Shift+Tab' },
   { id: 'theme', label: 'Toggle Dark / Light Theme', detail: 'Appearance' },
@@ -618,6 +620,26 @@ export default function App() {
     setNotice('Jumped to line ' + position.line + ', column ' + position.column);
   }
 
+  async function toggleLineComment(): Promise<void> {
+    const current = currentActiveDocument(liveEditor.current);
+    const editor = mountedEditor.current;
+    if (!current || !editor || mountedEditorDocumentId.current !== current.id) {
+      setError('Open an active Scarp source before toggling line comments.');
+      return;
+    }
+    try {
+      const applied = await runToggleScarpLineComment(editor);
+      if (!applied) {
+        setError('The Scarp line-comment editor action is unavailable.');
+        return;
+      }
+      setError(null);
+      setNotice('Toggled Scarp line comment.');
+    } catch (caught) {
+      setError('Could not toggle Scarp line comment: ' + toMessage(caught));
+    }
+  }
+
   function executePaletteEntry(entry: NavigationEntry): void {
     const mode = paletteMode;
     hidePalette(false);
@@ -675,6 +697,7 @@ export default function App() {
       case 'quick-open': showPalette('files'); break;
       case 'go-to-line': showPalette('line'); break;
       case 'go-to-symbol': showPalette('symbols'); break;
+      case 'toggle-line-comment': void toggleLineComment(); break;
       case 'next-tab': cycleTab(1); break;
       case 'previous-tab': cycleTab(-1); break;
       case 'theme': setTheme((current) => current === 'dark' ? 'light' : 'dark'); break;
