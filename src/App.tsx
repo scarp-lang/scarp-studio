@@ -5,7 +5,7 @@ import { ask, open } from '@tauri-apps/plugin-dialog';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
-  fileName, isDirty, sameFilePath, type StudioDocument,
+  decodeDiskSourceText, fileName, isDirty, sameFilePath, type StudioDocument,
 } from './model/documents';
 import { canApplyReplacementSnapshots, currentActiveDocument, editorReducer, initialEditorState, isUnchangedSnapshot, sameOpenDocumentSnapshots, hasUnchangedEditorSession, type EditorAction } from './model/editorState';
 import { pickSourcePath, saveAllModifiedSources, writeSourceFile } from './services/files';
@@ -1783,7 +1783,8 @@ export default function App() {
       if (!live || (hit.fromOpenTab
         ? !isCurrentSearchHit(live, hit.match)
         : live.content !== hit.match.sourceContent ||
-          live.savedContent !== hit.match.sourceContent)) {
+          live.savedContent !== hit.match.sourceContent ||
+          Boolean(live.utf8Bom) !== hit.utf8Bom)) {
         setError('This project search result is stale. Search again before navigating.');
         return;
       }
@@ -1816,7 +1817,8 @@ export default function App() {
         setError('The project or editor changed while opening this search hit. Search again.');
         return;
       }
-      if (content !== hit.match.sourceContent) {
+      const decoded = decodeDiskSourceText(content);
+      if (decoded.text !== hit.match.sourceContent || decoded.utf8Bom !== hit.utf8Bom) {
         setError('This Scarp source changed on disk after the search. Search again.');
         return;
       }
