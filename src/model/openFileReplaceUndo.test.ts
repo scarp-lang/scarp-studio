@@ -133,4 +133,14 @@ describe('atomic one-step undo of confirmed open-buffer Replace All', () => {
     });
     expect(createOpenFileReplaceUndo(before.documents, saved.documents)).toBeNull();
   });
+
+  it('does not build an undo across a BOM metadata change', () => {
+    const before = [document('a', 'before')];
+    const after = [{
+      ...before[0], content: 'after', revision: before[0].revision + 1,
+      utf8Bom: true,
+    }];
+    expect(createOpenFileReplaceUndo(before, after)).toBeNull();
+  });
+
 });
