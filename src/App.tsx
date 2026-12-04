@@ -5,7 +5,8 @@ import { ask, open } from '@tauri-apps/plugin-dialog';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
-  decodeDiskSourceText, fileName, isDirty, sameFilePath, type StudioDocument,
+  decodeDiskSourceText, fileName, isDirty, sameFilePath, sourceTextForDisk,
+  type StudioDocument,
 } from './model/documents';
 import { canApplyReplacementSnapshots, currentActiveDocument, editorReducer, initialEditorState, isUnchangedSnapshot, sameOpenDocumentSnapshots, hasUnchangedEditorSession, type EditorAction } from './model/editorState';
 import { pickSourcePath, saveAllModifiedSources, writeSourceFile } from './services/files';
@@ -1415,7 +1416,10 @@ export default function App() {
         (item) => item.id === liveEditor.current.activeId,
       ) ?? null;
       source = runnableSource(selected);
-      expectedContent = selected!.savedContent;
+      // Native Run/Verify compares the exact saved disk snapshot before and
+      // after execution. Editor text excludes BOM metadata, so serialize it
+      // back here rather than falsely reporting a BOM-bearing source stale.
+      expectedContent = sourceTextForDisk(selected!, selected!.savedContent);
       const captured = captureVerifiedSource(selected);
       if (!captured) throw new Error('Save the Scarp source before Run or Verify.');
       verifiedSnapshot = captured;
