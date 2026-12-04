@@ -2148,6 +2148,10 @@ export default function App() {
             title="Search all currently open Scarp buffers (Ctrl+Shift+F)"
           >Find in Open Files</button>
           </div>
+          <div className="toolbar-group" role="group" aria-label="Editing">
+          <button type="button" onClick={() => void toggleLineComment()} disabled={!active}
+            aria-keyshortcuts="Control+/" title="Toggle Scarp line comment (Ctrl+/)">Comment</button>
+          </div>
           <div className="toolbar-group" role="group" aria-label="Save and review">
           <button onClick={() => void saveFile()} disabled={!active || busy || compilerBusy || compilerSelecting} title="Save (Ctrl+S)">Save</button>
           <button onClick={() => void saveAllFiles()} disabled={busy || compilerBusy || compilerSelecting || !documents.some(isDirty)}
