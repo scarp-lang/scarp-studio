@@ -38,7 +38,35 @@ function matchesWhole(rule: RegExp, text: string): boolean {
   return new RegExp('^(?:' + rule.source + ')$').test(text);
 }
 
+function captureLanguageConfiguration(): unknown {
+  let captured: unknown = null;
+  const mockMonaco = {
+    languages: {
+      getLanguages: () => [],
+      register: vi.fn(),
+      setLanguageConfiguration: vi.fn((_language: string, configuration: unknown) => {
+        captured = configuration;
+      }),
+      setMonarchTokensProvider: vi.fn(),
+      registerCompletionItemProvider: vi.fn(),
+      registerHoverProvider: vi.fn(),
+      registerDocumentSymbolProvider: vi.fn(),
+      registerDefinitionProvider: vi.fn(),
+      registerSignatureHelpProvider: vi.fn(),
+      CompletionItemKind: { Keyword: 17, Class: 5, Function: 1, Snippet: 27 },
+    },
+  };
+  registerScarpLanguage(mockMonaco as unknown as Parameters<typeof registerScarpLanguage>[0]);
+  return captured;
+}
+
 describe('Scarp syntax highlighting and compiler compatibility', () => {
+  it('registers // as the Scarp line comment used by editor commands', () => {
+    expect(captureLanguageConfiguration()).toMatchObject({
+      comments: { lineComment: '//' },
+    });
+  });
+
   it('recognizes implemented alpha.8 statements, contracts and output forms', () => {
     const provider = captureProvider();
     for (const word of [
