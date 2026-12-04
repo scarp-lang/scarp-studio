@@ -431,4 +431,37 @@ describe('atomic editor session transitions', () => {
     expect(currentActiveDocument(closingA)?.path).toBe('C:/demo/B.srp');
   });
 
+
+  it('tracks BOM metadata through open and explicit disk reload', () => {
+    const opened = editorReducer(initialEditorState, {
+      type: 'open', path: 'C:/project/bom.srp', content: '\uFEFFone\r\n',
+    });
+    const first = opened.documents[1];
+    expect(first.content).toBe('one\r\n');
+    expect(first.savedContent).toBe('one\r\n');
+    expect(first.utf8Bom).toBe(true);
+
+    const withoutBom = editorReducer(opened, {
+      type: 'reload', id: first.id, snapshot: first, content: 'two\r\n',
+    });
+    expect(withoutBom.documents[1].content).toBe('two\r\n');
+    expect(withoutBom.documents[1].utf8Bom).toBeFalsy();
+
+    const second = withoutBom.documents[1];
+    const withBomAgain = editorReducer(withoutBom, {
+      type: 'reload', id: second.id, snapshot: second, content: '\uFEFFthree\r\n',
+    });
+    expect(withBomAgain.documents[1].content).toBe('three\r\n');
+    expect(withBomAgain.documents[1].savedContent).toBe('three\r\n');
+    expect(withBomAgain.documents[1].utf8Bom).toBe(true);
+  });
+
+  it('includes BOM metadata in exact asynchronous document identity', () => {
+    const opened = editorReducer(initialEditorState, {
+      type: 'open', path: 'C:/project/main.srp', content: 'same text',
+    });
+    const snapshot = opened.documents[1];
+    expect(isUnchangedSnapshot({ ...snapshot, utf8Bom: true }, snapshot)).toBe(false);
+  });
+
 });

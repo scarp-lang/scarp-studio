@@ -138,4 +138,21 @@ describe('explicit, read-only external source comparison', () => {
     expect(restored.revision).toBe(first.revision + 2);
     expect(isCurrentDiskReview(first, restored)).toBe(false);
   });
+
+  it('treats the preserved BOM as part of disk identity, not editor text', () => {
+    const original = { ...loaded('print("saved");'), utf8Bom: true };
+    expect(inspectDiskSnapshot(original, '\uFEFFprint("saved");')).toMatchObject({
+      status: 'unchanged', editorDirty: false,
+      externalLine: null, editorLine: null,
+    });
+
+    const removed = inspectDiskSnapshot(original, 'print("saved");');
+    expect(removed.status).toBe('external-change');
+    expect(removed.externalLine).toBe(1);
+
+    const edited = { ...original, content: 'print("edited");', revision: 8 };
+    expect(inspectDiskSnapshot(edited, '\uFEFFprint("edited");').status)
+      .toBe('disk-matches-editor');
+  });
+
 });
