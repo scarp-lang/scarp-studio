@@ -2084,6 +2084,12 @@ export default function App() {
         return;
       }
       if (paletteMode !== null) return;
+      if ((key === '/' || event.code === 'Slash') && !event.shiftKey &&
+          mountedEditor.current?.hasTextFocus()) {
+        event.preventDefault();
+        void toggleLineComment();
+        return;
+      }
       if (key === 'm' && event.shiftKey) {
         event.preventDefault();
         showProblems();
