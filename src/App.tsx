@@ -97,6 +97,7 @@ import { nextOutputPanelMode, revealOutputPanel, type OutputPanelMode } from './
 import { DEFAULT_WORKSPACE_LAYOUT, parseWorkspaceLayout, clampLayoutSize, EXPLORER_MIN, EXPLORER_MAX, OUTPUT_MIN, OUTPUT_MAX, type LayoutDimension } from './model/workspaceLayout';
 import { WorkspaceSplitter } from './components/WorkspaceSplitter';
 import { effectiveWorkspaceVisibility } from './model/workspaceFocus';
+import { editorContentAfterMonacoChange } from './model/editorContent';
 
 type Theme = 'dark' | 'light';
 type FolderEntry = { name: string; path: string };
@@ -2626,7 +2627,13 @@ export default function App() {
                 theme={theme === 'dark' ? 'vs-dark' : 'vs'}
                 value={active.content}
                 onChange={(content) => {
-                  const nextContent = content ?? '';
+                  const mountedModel = mountedEditorDocumentId.current === active.id
+                    ? mountedEditor.current?.getModel()
+                    : null;
+                  const nextContent = editorContentAfterMonacoChange(
+                    content,
+                    mountedModel ? () => mountedModel.getValue(undefined, true) : null,
+                  );
                   const pending = pendingSearchLocation.current;
                   // Monaco may initialize a newly selected tab before its onMount.
                   // Keep the pending jump unless the destination text really changed.
