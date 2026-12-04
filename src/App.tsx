@@ -11,6 +11,7 @@ import { canApplyReplacementSnapshots, currentActiveDocument, editorReducer, ini
 import { pickSourcePath, saveAllModifiedSources, writeSourceFile } from './services/files';
 import { decidePickedSourceOpen } from './model/pickedSourceOpen';
 import { readScarpSource } from './services/sourceRead';
+import { editorContentAfterMonacoChange } from './model/editorContent';
 import { chooseSourceFolder, readFolderSource, scanSourceFolder, type ScarpProjectRoot } from './services/folders';
 import { disambiguateDocumentNames } from './model/documentLabels';
 import { saveChangesWorkspaceListing } from './model/workspaceSaveRefresh';
@@ -97,7 +98,6 @@ import { nextOutputPanelMode, revealOutputPanel, type OutputPanelMode } from './
 import { DEFAULT_WORKSPACE_LAYOUT, parseWorkspaceLayout, clampLayoutSize, EXPLORER_MIN, EXPLORER_MAX, OUTPUT_MIN, OUTPUT_MAX, type LayoutDimension } from './model/workspaceLayout';
 import { WorkspaceSplitter } from './components/WorkspaceSplitter';
 import { effectiveWorkspaceVisibility } from './model/workspaceFocus';
-import { editorContentAfterMonacoChange } from './model/editorContent';
 
 type Theme = 'dark' | 'light';
 type FolderEntry = { name: string; path: string };
