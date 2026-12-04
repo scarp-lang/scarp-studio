@@ -97,7 +97,7 @@ import { nextOutputPanelMode, revealOutputPanel, type OutputPanelMode } from './
 import { DEFAULT_WORKSPACE_LAYOUT, parseWorkspaceLayout, clampLayoutSize, EXPLORER_MIN, EXPLORER_MAX, OUTPUT_MIN, OUTPUT_MAX, type LayoutDimension } from './model/workspaceLayout';
 import { WorkspaceSplitter } from './components/WorkspaceSplitter';
 import { effectiveWorkspaceVisibility } from './model/workspaceFocus';
-import { runToggleScarpLineComment } from './model/editorCommands';
+import { isToggleScarpLineCommentShortcut, runToggleScarpLineComment } from './model/editorCommands';
 
 type Theme = 'dark' | 'light';
 type FolderEntry = { name: string; path: string };
@@ -2084,7 +2084,7 @@ export default function App() {
         return;
       }
       if (paletteMode !== null) return;
-      if ((key === '/' || event.code === 'Slash') && !event.shiftKey &&
+      if (isToggleScarpLineCommentShortcut(event) &&
           mountedEditor.current?.hasTextFocus()) {
         event.preventDefault();
         void toggleLineComment();

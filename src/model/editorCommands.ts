@@ -16,6 +16,31 @@ export interface StudioEditorCommandHost {
 
 export type ScarpEditorCommandResult = 'applied' | 'unavailable' | 'stale-source';
 
+export interface ScarpCommentShortcutEvent {
+  key: string;
+  code: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}
+
+/**
+ * Recognize the user-facing Ctrl/Cmd+/ shortcut without assuming that every
+ * keyboard layout produces "/" from an unshifted physical Slash key.
+ *
+ * If the produced character is "/", Shift is allowed (some layouts need it).
+ * If only the physical key identifies Slash, Shift is rejected so Ctrl+? on a
+ * conventional US layout cannot be mistaken for Toggle Comment.
+ */
+export function isToggleScarpLineCommentShortcut(
+  event: ScarpCommentShortcutEvent,
+): boolean {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;
+  if (event.key === '/') return true;
+  return event.code === 'Slash' && !event.shiftKey;
+}
+
 /**
  * Invoke Monaco's registered Scarp line-comment action instead of rewriting
  * source text independently. The Scarp language configuration owns the `//`

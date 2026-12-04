@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   SCARP_TOGGLE_LINE_COMMENT_ACTION_ID,
+  isToggleScarpLineCommentShortcut,
   runToggleScarpLineComment,
   type StudioEditorCommandHost,
 } from './editorCommands';
@@ -8,6 +9,36 @@ import {
 function model(value: string) {
   return { getValue: () => value };
 }
+
+describe('isToggleScarpLineCommentShortcut', () => {
+  const event = (overrides: Partial<Parameters<typeof isToggleScarpLineCommentShortcut>[0]> = {}) => ({
+    key: '/',
+    code: 'Slash',
+    ctrlKey: true,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...overrides,
+  });
+
+  it('accepts Ctrl+/ and Cmd+/', () => {
+    expect(isToggleScarpLineCommentShortcut(event())).toBe(true);
+    expect(isToggleScarpLineCommentShortcut(event({ ctrlKey: false, metaKey: true }))).toBe(true);
+  });
+
+  it('accepts a shifted layout when the produced character is still slash', () => {
+    expect(isToggleScarpLineCommentShortcut(event({ shiftKey: true, key: '/' }))).toBe(true);
+  });
+
+  it('does not treat conventional Ctrl+? as Toggle Comment', () => {
+    expect(isToggleScarpLineCommentShortcut(event({ shiftKey: true, key: '?' }))).toBe(false);
+  });
+
+  it('rejects plain slash and Alt-modified slash', () => {
+    expect(isToggleScarpLineCommentShortcut(event({ ctrlKey: false }))).toBe(false);
+    expect(isToggleScarpLineCommentShortcut(event({ altKey: true }))).toBe(false);
+  });
+});
 
 describe('runToggleScarpLineComment', () => {
   it('returns unavailable without an editor and performs no work', async () => {
