@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { save } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
 import { readScarpSource } from './sourceRead';
-import { createUntitled } from '../model/documents';
+import { createUntitled, openedDocument } from '../model/documents';
 import { writeSourceFile } from './files';
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({
@@ -275,6 +275,28 @@ describe('safe .srp file writes', () => {
       .resolves.toBe('C:/project/stable.srp');
     expect(writeTextFile).toHaveBeenCalledWith('C:/project/stable.srp', original.content);
     expect(isCurrent).toHaveBeenCalledTimes(2);
+  });
+
+
+  it('preserves a loaded UTF-8 BOM across an edit and verified save', async () => {
+    const path = 'C:/project/bom.srp';
+    const opened = openedDocument([], path, '\uFEFForiginal\r\n').documents[0];
+    const document = { ...opened, content: 'edited\r\n' };
+    vi.mocked(readScarpSource).mockResolvedValueOnce('\uFEFForiginal\r\n');
+
+    await expect(writeSourceFile(document, false, [])).resolves.toBe(path);
+    expect(writeTextFile).toHaveBeenCalledWith(path, '\uFEFFedited\r\n');
+    expect(readScarpSource).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats removal of a saved BOM as an external disk modification', async () => {
+    const path = 'C:/project/bom.srp';
+    const opened = openedDocument([], path, '\uFEFForiginal').documents[0];
+    const document = { ...opened, content: 'edited' };
+    vi.mocked(readScarpSource).mockResolvedValue('original');
+
+    await expect(writeSourceFile(document, false, [])).rejects.toThrow('changed on disk');
+    expect(writeTextFile).not.toHaveBeenCalled();
   });
 
 });

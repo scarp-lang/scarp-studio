@@ -5,6 +5,8 @@ export interface StudioDocument {
   path: string | null;
   content: string;
   savedContent: string;
+  /** Leading UTF-8 BOM is disk metadata, not editable Monaco text. */
+  utf8Bom?: boolean;
   /** In-session generation to reject A-to-B-to-A (ABA) source edits. */
   revision: number;
 }
@@ -76,6 +78,26 @@ export function fileName(path: string): string {
   return path.split(/[\\/]/).at(-1) || path;
 }
 
+export const UTF8_BOM_CHARACTER = '\uFEFF';
+
+export function decodeDiskSourceText(content: string): {
+  text: string;
+  utf8Bom: boolean;
+} {
+  const utf8Bom = content.startsWith(UTF8_BOM_CHARACTER);
+  return {
+    text: utf8Bom ? content.slice(UTF8_BOM_CHARACTER.length) : content,
+    utf8Bom,
+  };
+}
+
+export function sourceTextForDisk(
+  document: Pick<StudioDocument, 'utf8Bom'>,
+  content: string,
+): string {
+  return document.utf8Bom === true ? UTF8_BOM_CHARACTER + content : content;
+}
+
 export function createUntitled(sequence: number): StudioDocument {
   return {
     id: 'untitled-' + sequence,
@@ -126,11 +148,17 @@ export function openedDocument(
   for (let suffix = 2; occupied.has(id); suffix++) {
     id = baseId + '#' + suffix;
   }
+  const decoded = decodeDiskSourceText(content);
   return {
     id,
     documents: [
       ...documents,
-      { id, name: fileName(path), path, content, savedContent: content, revision: initialRevision },
+      {
+        id, name: fileName(path), path,
+        content: decoded.text, savedContent: decoded.text,
+        utf8Bom: decoded.utf8Bom || undefined,
+        revision: initialRevision,
+      },
     ],
   };
 }
