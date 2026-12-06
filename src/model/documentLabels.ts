@@ -19,18 +19,30 @@ export function disambiguateDocumentNames(
       ? document.path.replace(/\\/g, '/').split('/').filter(Boolean)
       : [document.name]);
     const maxDepth = Math.max(...segments.map(parts => parts.length));
-    let unique = false;
-    for (let depth = 2; depth <= maxDepth; depth++) {
+    const unresolved = new Set(group.map((_, index) => index));
+    // A collision between two tabs should not force a third, already unique
+    // tab to expose more of its path. Compare against the whole group at
+    // each depth so a shorter label still distinguishes the tabs.
+    for (let depth = 2; depth <= maxDepth && unresolved.size; depth++) {
       const candidates = segments.map(parts => parts.slice(-depth).join('/'));
-      if (new Set(candidates.map(label => label.toLowerCase())).size === group.length) {
-        group.forEach((document, index) => labels.set(document.id, candidates[index]));
-        unique = true;
-        break;
+      const counts = new Map<string, number>();
+      for (const candidate of candidates) {
+        const key = candidate.toLowerCase();
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      for (const index of unresolved) {
+        if (counts.get(candidates[index].toLowerCase()) !== 1) continue;
+        labels.set(group[index].id, candidates[index]);
+        unresolved.delete(index);
       }
     }
-    if (!unique) group.forEach((document, index) => {
-      labels.set(document.id, document.name + ' (' + (index + 1) + ')');
-    });
+    // Identical full paths, or duplicated untitled names, cannot be
+    // distinguished with a suffix. Number those entries only.
+    let ordinal = 1;
+    for (const index of unresolved) {
+      const document = group[index];
+      labels.set(document.id, document.name + ' (' + ordinal++ + ')');
+    }
   }
   return labels;
 }

@@ -1,6 +1,5 @@
 import type { StudioDocument } from './documents';
-import { diagnosticSourcePosition, type ScarpDiagnostic } from './diagnostics';
-import { sourceLineAt } from './sourceLines';
+import { advanceScalars, resolveDiagnosticSourceAnchor, type ScarpDiagnostic } from './diagnostics';
 import { isCurrentVerifiedSource, type VerifiedSourceSnapshot } from './verifiedSource';
 
 export interface ScarpProblemMarker {
@@ -26,10 +25,9 @@ export function verifiedProblemMarker(
   document: StudioDocument | null,
 ): ScarpProblemMarker | null {
   if (!isCurrentVerifiedSource(verified, document) || !document?.path) return null;
-  const position = diagnosticSourcePosition(diagnostic, document.path, document.content);
+  const position = resolveDiagnosticSourceAnchor(diagnostic, document.path, document.content);
   if (!position || !diagnostic) return null;
-  const line = sourceLineAt(document.content, position.lineNumber);
-  if (line === null) return null;
+  const line = position.sourceLine;
   const index = position.column - 1;
   const scalar = line.codePointAt(index);
   // At an EOF insertion point, a zero-width marker stays within Monaco's
@@ -40,15 +38,10 @@ export function verifiedProblemMarker(
       diagnostic.endLine === position.lineNumber &&
       diagnostic.endColumn > diagnostic.column &&
       diagnostic.endColumn - diagnostic.column <= MAX_MARKER_SPAN_SCALARS) {
-    // Validate against the same verified source and Monaco's UTF-16 column
-    // convention. A compiler end beyond EOL is never silently clamped.
-    const end = diagnosticSourcePosition(
-      { ...diagnostic, line: diagnostic.endLine, column: diagnostic.endColumn },
-      document.path, document.content,
-    );
-    if (end?.lineNumber === position.lineNumber && end.column > position.column) {
-      endColumn = end.column;
-    }
+    // Scan only this short suffix of the already validated source line.
+    // A compiler end beyond EOL is never silently clamped.
+    const end = advanceScalars(line, index, diagnostic.endColumn - diagnostic.column);
+    if (end !== null) endColumn = end + 1;
   }
   return {
     startLineNumber: position.lineNumber,
