@@ -99,6 +99,20 @@ describe('Scarp Verify Monaco error markers', () => {
     )).toMatchObject({ startColumn: 1, endColumn: 2 });
   });
 
+  it('uses mixed UTF-16 widths on late lines and rejects ends beyond EOF', () => {
+    const prefix = 'padding\r\n'.repeat(25_000);
+    const body = '😀'.repeat(10_000) + '末😀';
+    const current = document('C:/project/main.srp', prefix + body);
+    const verified = captureVerifiedSource(current);
+    const line = 25_001;
+    expect(verifiedProblemMarker(
+      diagnostic(current.path!, 10_001, line, { line, column: 10_003 }), verified, current,
+    )).toMatchObject({ startLineNumber: line, startColumn: 20_001, endColumn: 20_004 });
+    expect(verifiedProblemMarker(
+      diagnostic(current.path!, 10_001, line, { line, column: 10_004 }), verified, current,
+    )).toMatchObject({ startLineNumber: line, startColumn: 20_001, endColumn: 20_002 });
+  });
+
   it('keeps EOF insertion diagnostics in source bounds', () => {
     const current = document('C:/project/main.srp', 'ABC');
     expect(verifiedProblemMarker(diagnostic('main.srp', 4),

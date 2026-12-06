@@ -22,6 +22,30 @@ describe('multi-project workspace editor tab names', () => {
     expect(labels.get('loop')).toBe('loops/src/main.srp');
   });
 
+  it('does not expand a unique suffix just because other tabs need more context', () => {
+    const labels = disambiguateDocumentNames([
+      { id: 'left', name: 'main.srp', path: 'C:/Workspace/left/src/main.srp' },
+      { id: 'right', name: 'main.srp', path: 'C:/Workspace/right/src/main.srp' },
+      { id: 'solo', name: 'main.srp', path: 'C:/Workspace/solo/main.srp' },
+    ]);
+    expect(labels.get('left')).toBe('left/src/main.srp');
+    expect(labels.get('right')).toBe('right/src/main.srp');
+    expect(labels.get('solo')).toBe('solo/main.srp');
+  });
+
+  it('numbers only unresolved aliases and preserves useful labels for other tabs', () => {
+    const names = [
+      { id: 'one', name: 'main.srp', path: 'C:/Workspace/duplicate/main.srp' },
+      { id: 'two', name: 'Main.srp', path: 'c:/workspace/DUPLICATE/Main.srp' },
+      { id: 'unique', name: 'main.srp', path: 'C:/Workspace/examples/main.srp' },
+    ];
+    const labels = disambiguateDocumentNames(names);
+    expect(labels.get('one')).toBe('main.srp (1)');
+    expect(labels.get('two')).toBe('Main.srp (2)');
+    expect(labels.get('unique')).toBe('examples/main.srp');
+    expect(new Set([...labels.values()].map(label => label.toLowerCase())).size).toBe(3);
+  });
+
   it('handles Windows separators and unresolved duplicate names', () => {
     const labels = disambiguateDocumentNames([
       { id: 'tuple', name: 'main.srp', path: 'C:\\Workspace\\tuples\\main.srp' },
