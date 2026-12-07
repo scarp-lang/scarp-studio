@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_INPUT_BYTES, MAX_INPUT_LINE_BYTES, MAX_INPUT_LINES,
-  programInputBytes, programInputValidationError, validateProgramInput,
+  inspectProgramInput, programInputValidationError, validateProgramInput,
 } from './programInput';
 
 describe('bounded explicit Scarp program input', () => {
@@ -9,7 +9,7 @@ describe('bounded explicit Scarp program input', () => {
     for (const input of ['', 'Ada\n', 'नमस्ते 👋\r\nnext', 'last line']) {
       expect(() => validateProgramInput(input)).not.toThrow();
     }
-    expect(programInputBytes('👋')).toBe(4);
+    expect(inspectProgramInput('👋').bytes).toBe(4);
   });
   it('counts UTF-8 bytes rather than JavaScript UTF-16 units', () => {
     expect(() => validateProgramInput('👋'.repeat(MAX_INPUT_LINE_BYTES / 4))).not.toThrow();
@@ -24,12 +24,41 @@ describe('bounded explicit Scarp program input', () => {
     expect(() => validateProgramInput('a\n'.repeat(MAX_INPUT_LINES))).not.toThrow();
     expect(() => validateProgramInput('a\n'.repeat(MAX_INPUT_LINES + 1))).toThrow('256 lines');
   });
+  it('matches the native line-count priority before inspecting line 257', () => {
+    const input = '\n'.repeat(MAX_INPUT_LINES) + 'a'.repeat(MAX_INPUT_LINE_BYTES + 1) + '\n';
+    expect(() => validateProgramInput(input)).toThrow('256 lines');
+  });
+
+  it('identifies the first oversized line so the editor can direct the correction', () => {
+    const input = 'valid\r\n' + '🎵'.repeat(MAX_INPUT_LINE_BYTES / 4) + '\nother';
+    expect(programInputValidationError(input)).toContain('line 2');
+  });
+
   it('does not allocate a UTF-8 input buffer for an obviously oversized paste', () => {
     const encode = vi.spyOn(TextEncoder.prototype, 'encode')
       .mockImplementation(() => { throw new Error('unexpected allocation'); });
     try {
       expect(() => validateProgramInput('a'.repeat(MAX_INPUT_BYTES + 1)))
         .toThrow('16 KiB');
+      expect(encode).not.toHaveBeenCalled();
+    } finally {
+      encode.mockRestore();
+    }
+  });
+
+  it('counts displayed lines without treating lone CR or a terminal LF as extra lines', () => {
+    expect(inspectProgramInput('')).toEqual({ bytes: 0, lines: 0, error: null });
+    expect(inspectProgramInput('😀\rह\r\n\nlast')).toEqual({ bytes: 15, lines: 3, error: null });
+    expect(inspectProgramInput('😀\r\n')).toEqual({ bytes: 6, lines: 1, error: null });
+    expect(inspectProgramInput('\n\n')).toEqual({ bytes: 2, lines: 2, error: null });
+  });
+
+  it('does not encode even valid pasted input while inspecting or validating', () => {
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode')
+      .mockImplementation(() => { throw new Error('unexpected allocation'); });
+    try {
+      expect(inspectProgramInput('ह😀\r\n')).toEqual({ bytes: 9, lines: 1, error: null });
+      expect(() => validateProgramInput('ह😀\r\n')).not.toThrow();
       expect(encode).not.toHaveBeenCalled();
     } finally {
       encode.mockRestore();

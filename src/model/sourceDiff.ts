@@ -8,6 +8,7 @@
 export const MAX_DIFF_SOURCE_UNITS = 512 * 1024;
 export const MAX_DIFF_SOURCE_LINES = 2400;
 export const MAX_DIFF_DYNAMIC_CELLS = 400_000;
+const MAX_SPARSE_EDITS = 12;
 export const MAX_DIFF_HUNKS = 32;
 export const MAX_DIFF_PREVIEW_LINES = 400;
 export const MAX_DIFF_LINE_PREVIEW_UNITS = 240;
@@ -147,46 +148,80 @@ function matchingWindow(
   return { prefix, oldEnd, newEnd };
 }
 
-/** No DOM, no file I/O, no recursion. Build exact LCS steps only when the
- * trimmed matrix fits MAX_DIFF_DYNAMIC_CELLS. The matrix counts line
- * identities including their original line-ending bytes.
+type MatchLine = (i: number, j: number) => boolean;
+type PreferRemoval = (i: number, j: number) => boolean;
+
+/** An edit script of cost D never drifts more than D lines off the main
+ * diagonal. Try a narrow distance band for oversized matrices; if there is
+ * no complete script in the band within budget, do not show a partial diff.
+ * Distances count insertions/deletions, not substitutions.
  */
+function sparseRemovalPreference(
+  oldLength: number, newLength: number, matches: MatchLine,
+): PreferRemoval | null {
+  if (Math.abs(oldLength - newLength) > MAX_SPARSE_EDITS) return null;
+  const limit = MAX_SPARSE_EDITS + 1;
+  const width = 2 * MAX_SPARSE_EDITS + 1;
+  const distances = new Uint8Array((oldLength + 1) * width).fill(limit);
+  const index = (i: number, j: number) => i * width + j - i + MAX_SPARSE_EDITS;
+  const distance = (i: number, j: number) =>
+    i <= oldLength && j <= newLength && Math.abs(j - i) <= MAX_SPARSE_EDITS
+      ? distances[index(i, j)] : limit;
+
+  for (let i = oldLength; i >= 0; i--) {
+    for (let j = Math.min(newLength, i + MAX_SPARSE_EDITS);
+      j >= Math.max(0, i - MAX_SPARSE_EDITS); j--) {
+      distances[index(i, j)] = i === oldLength && j === newLength ? 0
+        : i < oldLength && j < newLength && matches(i, j) ? distance(i + 1, j + 1)
+        : Math.min(limit, 1 + distance(i + 1, j), 1 + distance(i, j + 1));
+    }
+  }
+  if (distance(0, 0) > MAX_SPARSE_EDITS) return null;
+  return (i, j) => distance(i + 1, j) <= distance(i, j + 1);
+}
+
+/** Full LCS within the regular matrix budget. Like the sparse fallback,
+ * favor removals on ties for deterministic previews.
+ */
+function denseRemovalPreference(
+  oldLength: number, newLength: number, matches: MatchLine,
+): PreferRemoval {
+  const width = newLength + 1;
+  const lengths = new Uint32Array((oldLength + 1) * width);
+  for (let i = oldLength - 1; i >= 0; i--) {
+    for (let j = newLength - 1; j >= 0; j--) {
+      lengths[i * width + j] = matches(i, j)
+        ? 1 + lengths[(i + 1) * width + j + 1]
+        : Math.max(lengths[(i + 1) * width + j], lengths[i * width + j + 1]);
+    }
+  }
+  return (i, j) => lengths[(i + 1) * width + j] >= lengths[i * width + j + 1];
+}
+
 function boundedSteps(
   before: readonly SnapshotLine[], after: readonly SnapshotLine[],
 ): EditStep[] | null {
   const { prefix, oldEnd, newEnd } = matchingWindow(before, after);
   const oldLength = oldEnd - prefix;
   const newLength = newEnd - prefix;
-  if ((oldLength + 1) * (newLength + 1) > MAX_DIFF_DYNAMIC_CELLS) {
-    return null;
-  }
-  const width = newLength + 1;
-  const lengths = new Uint32Array((oldLength + 1) * width);
-  for (let i = oldLength - 1; i >= 0; i--) {
-    for (let j = newLength - 1; j >= 0; j--) {
-      const index = i * width + j;
-      lengths[index] = identicalSnapshotLines(
-        before[prefix + i], after[prefix + j],
-      )
-        ? 1 + lengths[(i + 1) * width + j + 1]
-        : Math.max(lengths[(i + 1) * width + j], lengths[i * width + j + 1]);
-    }
-  }
+  const matches: MatchLine = (i, j) => identicalSnapshotLines(before[prefix + i], after[prefix + j]);
+  const preferRemoval = (oldLength + 1) * (newLength + 1) > MAX_DIFF_DYNAMIC_CELLS
+    ? sparseRemovalPreference(oldLength, newLength, matches)
+    : denseRemovalPreference(oldLength, newLength, matches);
+  if (!preferRemoval) return null;
   const edits: EditStep[] = [];
   for (let i = 0; i < prefix; i++) {
     edits.push({ kind: 'context', before: before[i], after: after[i] });
   }
   let i = 0, j = 0;
   while (i < oldLength || j < newLength) {
-    if (i < oldLength && j < newLength &&
-        identicalSnapshotLines(before[prefix + i], after[prefix + j])) {
+    if (i < oldLength && j < newLength && matches(i, j)) {
       edits.push({
         kind: 'context', before: before[prefix + i], after: after[prefix + j],
       });
       i++; j++;
     } else if (i < oldLength &&
-        (j >= newLength ||
-         lengths[(i + 1) * width + j] >= lengths[i * width + j + 1])) {
+        (j >= newLength || preferRemoval(i, j))) {
       edits.push({
         kind: 'removed', before: before[prefix + i], after: null,
       });
