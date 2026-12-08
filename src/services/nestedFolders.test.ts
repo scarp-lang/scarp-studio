@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readDir } from '@tauri-apps/plugin-fs';
+import { MAX_INSPECTED_FOLDER_ENTRIES } from '../model/folderListing';
+import { preferredProjectDirectory } from '../model/projectTargets';
 import { scanSourceFolder } from './folders';
 
 vi.mock('@tauri-apps/api/path', () => ({
@@ -37,6 +39,7 @@ describe('nested Scarp-Practice workspaces', () => {
       { directory: 'basic_tuple', path: 'C:/Scarp-Practice/basic_tuple' },
     ]);
     expect(scanned.truncated).toBe(false);
+    expect(scanned.manifestDiscoveryComplete).toBe(true);
     expect(scanned.unavailableFolders).toEqual([]);
   });
 
@@ -54,13 +57,16 @@ describe('nested Scarp-Practice workspaces', () => {
   it('retains accessible sources while reporting a denied nested folder', async () => {
     vi.mocked(readDir).mockImplementation(async path => {
       if (path === 'C:/Scarp-Practice') return [dir('basic_tuple'), dir('closed')];
-      if (path === 'C:/Scarp-Practice/basic_tuple') return [file('main.srp')];
+      if (path === 'C:/Scarp-Practice/basic_tuple') return [file('main.srp'), file('scarp.project')];
       throw new Error('Access denied');
     });
     const scanned = await scanSourceFolder('C:/Scarp-Practice');
     expect(scanned.files.map(item => item.name)).toEqual(['basic_tuple/main.srp']);
     expect(scanned.directories).toContain('closed');
     expect(scanned.unavailableFolders).toEqual(['closed']);
+    expect(scanned.manifestDiscoveryComplete).toBe(false);
+    expect(scanned.projectRoots.map(root => root.directory)).toEqual(['basic_tuple']);
+    expect(preferredProjectDirectory(scanned.projectRoots, scanned.manifestDiscoveryComplete)).toBe('');
   });
 
   it('caps traversal and makes large directory listings visibly incomplete', async () => {
@@ -72,8 +78,35 @@ describe('nested Scarp-Practice workspaces', () => {
     expect(scanned.directories).toHaveLength(63);
     expect(scanned.files).toHaveLength(63);
     expect(scanned.truncated).toBe(true);
+    expect(scanned.manifestDiscoveryComplete).toBe(false);
     expect(readDir).toHaveBeenCalledTimes(64);
   });
+});
+
+describe('manifest and source display limits are independent', () => {
+  it('does not mistake capped source rows for an incomplete manifest scan', async () => {
+    vi.mocked(readDir).mockImplementation(async path => path === 'C:/Scarp-Practice'
+      ? [dir('only')]
+      : [file('scarp.project'), ...Array.from({ length: 600 },
+        (_, i) => file('test' + i + '.srp'))]);
+    const scanned = await scanSourceFolder('C:/Scarp-Practice');
+    expect(scanned.truncated).toBe(true);
+    expect(scanned.manifestDiscoveryComplete).toBe(true);
+    expect(scanned.projectRoots.map(root => root.directory)).toEqual(['only']);
+    expect(preferredProjectDirectory(scanned.projectRoots, scanned.manifestDiscoveryComplete)).toBe('only');
+  });
+
+  it('does not infer completeness when a directory can be hidden past its entry cap', async () => {
+    const filler = Array.from({ length: MAX_INSPECTED_FOLDER_ENTRIES - 1 },
+      (_, i) => file('file' + i + '.txt'));
+    vi.mocked(readDir).mockImplementation(async path => path === 'C:/Scarp-Practice'
+      ? [dir('visible'), ...filler, dir('hidden-past-budget')]
+      : [file('scarp.project')]);
+    const scanned = await scanSourceFolder('C:/Scarp-Practice');
+    expect(scanned.manifestDiscoveryComplete).toBe(false);
+    expect(scanned.projectRoots.map(root => root.directory)).toEqual(['visible']);
+  });
+
 });
 
 describe('manifest-root discovery in a multi-project practice workspace', () => {

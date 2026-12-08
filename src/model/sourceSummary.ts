@@ -130,7 +130,17 @@ export function summarizeScarpSource(
   const structures = structuralCounts(codeTokens(scan.tokens));
   const tasks = taskCounts(findScarpCommentTasks(source, scan).tasks);
   const notes: string[] = [];
-  if (!scan.complete) notes.push('Analysis is incomplete because a safety budget was reached.');
+  if (!scan.complete) {
+    notes.push(scan.issues.some(issue => issue.kind === 'source-limit' || issue.kind === 'token-limit')
+      ? 'Analysis is incomplete because a safety budget was reached.'
+      : 'Analysis is incomplete past a malformed comment or raw string.');
+  }
+  if (scan.issues.some(issue => issue.kind === 'unterminated-block-comment')) {
+    notes.push('A possible unterminated block comment was observed.');
+  }
+  if (scan.issues.some(issue => issue.kind === 'raw-fence-limit')) {
+    notes.push('A raw string fence exceeds the compiler limit of 16 hash marks.');
+  }
   if (scan.issues.some(issue => issue.kind === 'unterminated-string')) {
     notes.push('One or more possible unterminated string literals were observed.');
   }

@@ -81,8 +81,11 @@ safe Windows path aliases); a sibling project's report is never displayed.
 
 If the selected workspace itself has a project manifest, project commands
 target its root by default. If the workspace root has **no** manifest but
-contains exactly one scanned manifest-bearing child, that child is selected
-automatically. When two or more nested projects exist, the user must choose
+a complete manifest scan finds exactly one nested project, that child is
+selected automatically. If the entry, directory or depth limit prevented a
+complete scan, or a folder was inaccessible, choose a discovered project
+explicitly. The source display limit alone does not make manifest discovery
+incomplete. When two or more nested projects exist, the user must choose
 the intended **Project target** explicitly. Refresh preserves a selected,
 still-present project, but retires a removed project target instead of running
 against its stale path.
@@ -223,6 +226,16 @@ persist private comments, or diagnose the compiler's semantic correctness.
 Review hints are advisory and do not modify Monaco's authoritative compiler
 Problems panel.
 
+
+### Opaque source regions
+
+Source Insights and the open-source views that use its bounded lexical scan
+keep nested block comments and hash-fenced raw strings separate from code.
+Example imports, identifiers or line-task markers inside those regions do not
+become navigation or task items. If a block comment or hash-fenced raw string
+is not closed, or a raw fence exceeds 16 hash marks, the remaining region stays
+opaque and the advisory report is marked incomplete. This does not replace
+compiler validation or change Monaco syntax highlighting.
 
 ## Code References — lexical, open-buffers only
 

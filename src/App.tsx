@@ -227,6 +227,7 @@ export default function App() {
   // Preserve exact folder-listing identity across asynchronous source reads.
   const selectedFolderRef = useRef<{ path: string; files: FolderEntry[]; projectRoots: ScarpProjectRoot[] } | null>(null);
   const [folderListingLimited, setFolderListingLimited] = useState(false);
+  const [manifestDiscoveryComplete, setManifestDiscoveryComplete] = useState(true);
   const [unavailableProjectFolders, setUnavailableProjectFolders] = useState<string[]>([]);
   const [preferredExplorerVisible, setExplorerVisible] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
@@ -903,11 +904,12 @@ export default function App() {
       invalidateProjectSearch();
       selectedFolderRef.current = { path: result.path, files: result.files, projectRoots: result.projectRoots };
       setProjectRoots(result.projectRoots);
-      setProjectDirectory(preferredProjectDirectory(result.projectRoots));
+      setProjectDirectory(preferredProjectDirectory(result.projectRoots, result.manifestDiscoveryComplete));
       setFolderPath(result.path);
       setFolderEntries(result.files);
       setFolderDirectories(result.directories);
       setFolderListingLimited(result.truncated);
+      setManifestDiscoveryComplete(result.manifestDiscoveryComplete);
       setUnavailableProjectFolders(result.unavailableFolders);
       setNotice(result.files.length + ' Scarp sources shown' +
         (result.truncated ? ' (listing limited)' : '') +
@@ -951,6 +953,7 @@ export default function App() {
       setFolderEntries(result.files);
       setFolderDirectories(result.directories);
       setFolderListingLimited(result.truncated);
+      setManifestDiscoveryComplete(result.manifestDiscoveryComplete);
       setUnavailableProjectFolders(result.unavailableFolders);
       setNotice('Refreshed ' + result.files.length + ' Scarp project sources' +
         (result.truncated ? ' (listing limited)' : '') +
@@ -1081,6 +1084,7 @@ export default function App() {
       setProjectRoots(result.projectRoots);
       setProjectDirectory(current => retainedProjectDirectory(current, result.projectRoots));
       setFolderListingLimited(result.truncated);
+      setManifestDiscoveryComplete(result.manifestDiscoveryComplete);
       setUnavailableProjectFolders(result.unavailableFolders);
       return true;
     } catch {
@@ -2849,8 +2853,9 @@ export default function App() {
               <span>{selectedProjectPath ? fileName(selectedProjectPath) : 'Choose a Scarp project folder'}</span>
               {folderPath && !selectedProjectHasManifest && (
                 <span className="project-dirty-warning" role="status">
-                  No Scarp project manifest detected at this target. Choose a manifest-bearing
-                  folder above or refresh the Explorer after creating one.
+                  {manifestDiscoveryComplete
+                    ? 'No Scarp project manifest detected at this target. Choose a manifest-bearing folder or refresh after creating one.'
+                    : 'Project discovery was incomplete. Choose a discovered Project target explicitly or open the intended project folder directly.'}
                 </span>
               )}
               {dirtySelectedProjectSources.length > 0 && (
