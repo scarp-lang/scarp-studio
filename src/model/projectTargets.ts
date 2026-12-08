@@ -38,6 +38,37 @@ export interface ListedWorkspaceSource {
   path: string;
 }
 
+/** The deepest discovered manifest owns a source. Compare whole directory
+ * components: "apps/web" must not collect "apps/web-old". */
+function discoveredProjectDirectory(
+  sourceName: string, roots: readonly ScannedManifestRoot[],
+): string | null {
+  let owner: string | null = null;
+  for (const { directory } of roots) {
+    if ((directory === '' || sourceName.startsWith(directory + '/')) &&
+        (owner === null || directory.length > owner.length)) owner = directory;
+  }
+  return owner;
+}
+
+/** Restrict search to existing Explorer entries owned by the chosen manifest.
+ * Strip the project prefix only from display names so the existing search
+ * budgets prioritize that project's own root/src/tests/examples folders.
+ * Native paths are retained verbatim; never construct a path from a label.
+ * A missing root is not an alias for the whole workspace. */
+export function listedSourcesForProjectSearch(
+  listed: readonly ListedWorkspaceSource[],
+  roots: readonly ScannedManifestRoot[],
+  directory: string,
+): ListedWorkspaceSource[] | null {
+  if (!roots.some(root => root.directory === directory)) return null;
+  return listed.flatMap((entry) => {
+    if (!safeRelativeScarpSourceName(entry.name) || !isScarpPath(entry.path) ||
+        discoveredProjectDirectory(entry.name, roots) !== directory) return [];
+    return [{ path: entry.path, name: directory ? entry.name.slice(directory.length + 1) : entry.name }];
+  });
+}
+
 /** Determine the closest manifest-bearing project containing an already
  * listed editor source. Do not infer filesystem paths from source labels:
  * the original native path must first match an Explorer listing entry.
@@ -56,9 +87,5 @@ export function projectTargetForListedSource(
     safeRelativeScarpSourceName(entry.name) && isScarpPath(entry.path) &&
     sameFilePath(entry.path, sourcePath));
   if (!source) return null;
-  const owned = roots.filter(root =>
-    root.directory === '' || source.name.startsWith(root.directory + '/'));
-  if (!owned.length) return null;
-  owned.sort((a, b) => b.directory.length - a.directory.length);
-  return owned[0].directory;
+  return discoveredProjectDirectory(source.name, roots);
 }
