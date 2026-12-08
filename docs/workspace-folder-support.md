@@ -227,6 +227,16 @@ Review hints are advisory and do not modify Monaco's authoritative compiler
 Problems panel.
 
 
+### Opaque source regions
+
+Source Insights and the open-source views that use its bounded lexical scan
+keep nested block comments and hash-fenced raw strings separate from code.
+Example imports, identifiers or line-task markers inside those regions do not
+become navigation or task items. If a block comment or hash-fenced raw string
+is not closed, or a raw fence exceeds 16 hash marks, the remaining region stays
+opaque and the advisory report is marked incomplete. This does not replace
+compiler validation or change Monaco syntax highlighting.
+
 ## Code References — lexical, open-buffers only
 
 The collapsed **CODE REFERENCES** section searches code identifiers in
