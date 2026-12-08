@@ -81,8 +81,11 @@ safe Windows path aliases); a sibling project's report is never displayed.
 
 If the selected workspace itself has a project manifest, project commands
 target its root by default. If the workspace root has **no** manifest but
-contains exactly one scanned manifest-bearing child, that child is selected
-automatically. When two or more nested projects exist, the user must choose
+a complete manifest scan finds exactly one nested project, that child is
+selected automatically. If the entry, directory or depth limit prevented a
+complete scan, or a folder was inaccessible, choose a discovered project
+explicitly. The source display limit alone does not make manifest discovery
+incomplete. When two or more nested projects exist, the user must choose
 the intended **Project target** explicitly. Refresh preserves a selected,
 still-present project, but retires a removed project target instead of running
 against its stale path.

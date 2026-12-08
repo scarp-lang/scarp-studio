@@ -22,6 +22,12 @@ describe('Scarp workspace manifest target selection', () => {
     expect(preferredProjectDirectory([loops, tuples])).toBe('');
   });
 
+  it('does not guess a unique nested target from an incomplete manifest scan', () => {
+    expect(preferredProjectDirectory([tuples], false)).toBe('');
+    expect(preferredProjectDirectory([tuples], true)).toBe('basic_tuple');
+    expect(preferredProjectDirectory([root, tuples], false)).toBe('');
+  });
+
   it('preserves selected project across successful refresh and reverts removed project', () => {
     expect(retainedProjectDirectory('basic_tuple', [tuples, loops])).toBe('basic_tuple');
     expect(retainedProjectDirectory('basic_tuple', [loops])).toBe('loops');
