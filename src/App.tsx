@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import compilerDownloadRelease from '../qa/compiler-v008-alpha2/release.json';
 import Editor from '@monaco-editor/react';
 import type * as Monaco from 'monaco-editor';
 import { ask, open } from '@tauri-apps/plugin-dialog';
@@ -1352,7 +1353,8 @@ export default function App() {
         nativeDialogGate.current.isActive) return;
     try {
       await openCompilerDownloads();
-      setNotice('Opened the official Scarp alpha.20 download; extract it and scan for the compiler.');
+      setNotice('Opened the official Scarp ' + compilerDownloadRelease.tag +
+        ' download. Verify the archive SHA-256, extract it, then scan for the compiler.');
     } catch (caught) {
       setError('Could not open official compiler download: ' + toMessage(caught));
     }
@@ -2771,7 +2773,8 @@ export default function App() {
                 </button>
                 <button type="button" onClick={() => void downloadCompiler()}
                   disabled={!isTauri() || compilerBusy || compilerSelecting || compilerScanning || busy}
-                  title="Open the official Scarp alpha.20 ZIP. Verify its published SHA-256 before trusting the extracted executable.">Download Compiler</button>
+                  title={'Open the official Scarp ' + compilerDownloadRelease.tag +
+                    ' download. Verify its published SHA-256 before trusting the extracted executable.'}>Download Compiler</button>
                 <button onClick={() => void selectCompiler()} disabled={!isTauri() || compilerBusy || compilerSelecting || compilerScanning}
                   title="Optional: manually choose a trusted Scarp executable if automatic discovery missed it">
                   {compilerSelecting ? 'Checking Compiler…' : compilerPath ? 'Change Compiler' : 'Choose Manually'}

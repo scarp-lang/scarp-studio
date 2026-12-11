@@ -120,7 +120,7 @@ export function WorkspaceTaskBoard({
             className={'workspace-task-row workspace-task-'+entry.task.priority}>
             <div className="workspace-task-header">
               <strong>{entry.task.kind}</strong>
-              <span>{entry.documentName}:{entry.task.line}</span>
+              <span>{entry.sourceLabel}:{entry.task.line}</span>
             </div>
             <div className="workspace-task-text">
               {entry.task.description}
@@ -128,6 +128,7 @@ export function WorkspaceTaskBoard({
             </div>
             <button type="button" disabled={busy ||
               currentWorkspaceTaskTarget(entry,documents)===null}
+              aria-label={'Go to task in ' + entry.sourceLabel + ', line ' + entry.task.line}
               title="Go to exact comment in current open source snapshot"
               onClick={()=>{
                 const target=currentWorkspaceTaskTarget(entry,documents);

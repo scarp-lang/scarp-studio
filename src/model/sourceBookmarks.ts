@@ -1,5 +1,6 @@
 import type { StudioDocument } from './documents';
 import { sourceLineAt } from './sourceLines';
+import { unicodeSafePreviewBounds } from './utf8Text';
 
 /** Session-only, snapshot-aware Scarp editor bookmarks.
  * No disk persistence, arbitrary path access or implicit source changes.
@@ -74,9 +75,17 @@ function safeLineAnchor(anchor: string): boolean {
   return !!anchor.trim() && anchor.length <= MAX_BOOKMARK_ANCHOR_UNITS &&
     !/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(anchor);
 }
+function displayAnchor(line: string): string {
+  return line.replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+}
 function safeLabel(line: string): string {
-  return line.replace(/[\x00-\x1f\x7f]/g, ' ').trim()
-    .slice(0, MAX_BOOKMARK_LABEL_UNITS);
+  const text = displayAnchor(line);
+  if (text.length <= MAX_BOOKMARK_LABEL_UNITS) return text;
+  const cutoff = MAX_BOOKMARK_LABEL_UNITS - 1; // reserve space for the ellipsis
+  const { end } = unicodeSafePreviewBounds(text, 0, cutoff);
+  // If the shared helper expanded a partial surrogate pair, drop that
+  // whole scalar here rather than growing the fixed label budget.
+  return text.slice(0, end > cutoff ? end - 2 : end) + '…';
 }
 
 /** A bookmark is created from the current exact document and cursor only.
@@ -280,8 +289,10 @@ export function filterSourceBookmarks(
   const filtered = resolved.filter(entry =>
     (filters.scope === 'all' || entry.bookmark.documentId === activeId) &&
     (filters.status === 'all' || entry.location.status === filters.status) &&
-    (!query || (entry.bookmark.label + ' ' + entry.bookmark.documentName)
-      .toLowerCase().includes(query)));
+    // The preview is deliberately lossy. Search the bounded original
+    // anchor and filename separately, not a joined display string.
+    (!query || displayAnchor(entry.bookmark.anchor).toLowerCase().includes(query) ||
+      entry.bookmark.documentName.toLowerCase().includes(query)));
   return filters.order === 'created' ? filtered :
     [...filtered].sort((a, b) =>
       a.bookmark.documentName.localeCompare(b.bookmark.documentName) ||
