@@ -4,7 +4,7 @@ import {
   resolveSourceBookmarks, bookmarkTargetForCurrentSource,
   filterSourceBookmarks, bookmarkSourceLine,
   MAX_BOOKMARKS_PER_DOCUMENT, MAX_STUDIO_BOOKMARKS,
-  MAX_BOOKMARK_SOURCE_LINES,
+  MAX_BOOKMARK_SOURCE_LINES, MAX_BOOKMARK_LABEL_UNITS,
 } from './sourceBookmarks';
 import type { StudioDocument } from './documents';
 
@@ -37,6 +37,32 @@ describe('session-only source bookmarks', () => {
     expect(marked.anchor).toBe('print("🚀");');
     expect(resolveSourceBookmark(marked, [doc(source)]))
       .toMatchObject({ status: 'current', line: 2, column: 7 });
+  });
+
+  it('bounds a clipped bookmark label without splitting supplementary characters', () => {
+    for (const length of [MAX_BOOKMARK_LABEL_UNITS - 2, MAX_BOOKMARK_LABEL_UNITS - 1]) {
+      const anchor = 'क'.repeat(length) + '🚀tail';
+      const marked = bookmark(anchor, 1);
+      expect(marked.anchor).toBe(anchor);
+      expect(marked.label).toBe('क'.repeat(length) + '…');
+      expect(marked.label.length).toBeLessThanOrEqual(MAX_BOOKMARK_LABEL_UNITS);
+      expect(() => encodeURIComponent(marked.label)).not.toThrow();
+    }
+    const exact = 'क'.repeat(MAX_BOOKMARK_LABEL_UNITS - 2) + '🚀';
+    expect(bookmark(exact, 1).label).toBe(exact);
+  });
+
+  it('finds literal text past the label preview without joining independent fields', () => {
+    const source = doc('x'.repeat(MAX_BOOKMARK_LABEL_UNITS) + '\tTASK🚀');
+    const marked = bookmark(source.content, 1);
+    const entries = resolveSourceBookmarks([marked], [source]);
+    const filtered = (query: string) => filterSourceBookmarks(entries, 'main',
+      { scope: 'active', status: 'all', query, order: 'source' });
+    expect(filtered('task🚀')).toEqual(entries);
+    expect(filtered('x task')).toEqual(entries);
+    expect(filtered('MAIN.SRP')).toEqual(entries);
+    expect(filtered('task🚀 main.srp')).toEqual([]);
+    expect(filtered('…')).toEqual([]);
   });
 
   it('relocates a unique line after a preceding insert', () => {

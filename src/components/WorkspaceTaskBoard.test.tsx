@@ -30,6 +30,15 @@ describe('read-only open-buffer Workspace Task Board',()=>{
     expect(html).toContain('other.srp:1');
     expect(html).toContain('Go to task');
   });
+  it('distinguishes identical tasks in different same-named sources',()=>{
+    const first={...doc('main.srp','// TODO: same task'),id:'north',path:'/work/north/main.srp'};
+    const second={...first,id:'south',path:'/work/south/main.srp'};
+    const html=render({documents:[first,second]});
+    expect(html).toContain('north/main.srp:1');
+    expect(html).toContain('south/main.srp:1');
+    expect(html).toContain('aria-label="Go to task in north/main.srp, line 1"');
+    expect(html).toContain('aria-label="Go to task in south/main.srp, line 1"');
+  });
   it('exposes scope, priority, kind, sort and literal text filters',()=>{
     const html=render();
     expect(html).toContain('Search workspace comment tasks');

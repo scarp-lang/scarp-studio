@@ -286,16 +286,17 @@ pub async fn scarp_detect() -> Result<Vec<String>, String> {
         .map_err(|e| format!("Scarp discovery worker failed: {e}"))
 }
 
-/// Open the official release listing in the OS browser on explicit click.
+/// Open the pinned official compiler download in the OS browser on explicit click.
 /// This is not an unattended binary installer.
 #[tauri::command]
 pub fn scarp_download_page() -> Result<(), String> {
-    // The Windows button points to the published SHA-256-pinned alpha.20 CLI targeted by CI.
-    // Other platforms use the official releases page until platform-specific flows are tested.
-    #[cfg(windows)]
-    const RELEASES: &str = "https://github.com/scarp-lang/scarp/releases/download/v0.0.6-alpha.20/scarp-0.0.6-alpha.20-x86_64-pc-windows-msvc.zip";
-    #[cfg(not(windows))]
-    const RELEASES: &str = "https://github.com/scarp-lang/scarp/releases";
+    // The Windows button points to the exact official alpha.2 ZIP. This download
+    // choice does not replace the historical Studio compatibility checks.
+    // Other platforms open the exact release page, not a platform-specific archive.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    const RELEASES: &str = "https://github.com/scarp-lang/scarp/releases/download/v0.0.8-alpha.2/scarp-0.0.8-alpha.2-x86_64-pc-windows-msvc.zip";
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    const RELEASES: &str = "https://github.com/scarp-lang/scarp/releases/tag/v0.0.8-alpha.2";
     #[cfg(windows)]
     {
         let root = env::var_os("SystemRoot")

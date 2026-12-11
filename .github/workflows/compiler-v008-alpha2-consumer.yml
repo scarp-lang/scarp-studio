@@ -1,0 +1,41 @@
+name: Studio compiler v0.0.8-alpha.2 consumer check
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/compiler-v008-alpha2-consumer.yml'
+      - 'qa/compiler-v008-alpha2/**'
+      - 'scripts/check-compiler-v008-alpha2.mjs'
+      - 'src/App.tsx'
+      - 'src-tauri/src/compiler_discovery.rs'
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x64:
+    name: Published alpha.2 Linux CLI consumer contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify and run the exact official Linux compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Keep repository-supplied metadata out of shell interpolation;
+          # both the transfer URL and archive hash are fixed reviewed inputs.
+          mkdir -p "$RUNNER_TEMP/scarp-studio-alpha2"
+          out="$RUNNER_TEMP/scarp-studio-alpha2"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 45 \
+            'https://github.com/scarp-lang/scarp/releases/download/v0.0.8-alpha.2/scarp-0.0.8-alpha.2-x86_64-unknown-linux-gnu.tar.gz' \
+            --output "$out/compiler.tar.gz"
+          printf '%s  %s\n' '0eb7f04b2589792e0cf10490b0d01f2286599f6e0099d647b5fc0b4943c23d71' "$out/compiler.tar.gz" | sha256sum --check
+          tar -xzf "$out/compiler.tar.gz" -C "$out" scarp-0.0.8-alpha.2-x86_64-unknown-linux-gnu/scarp
+          node scripts/check-compiler-v008-alpha2.mjs "$out/scarp-0.0.8-alpha.2-x86_64-unknown-linux-gnu/scarp"

@@ -1,4 +1,5 @@
 import type { StudioDocument } from './documents';
+import { disambiguateDocumentNames } from './documentLabels';
 import {
   findScarpCommentTasks, currentTaskPosition, type ScarpCommentTask,
   type ScarpTaskKind, type ScarpTaskPriority,
@@ -17,6 +18,8 @@ export interface WorkspaceTaskEntry {
   id: string;
   documentId: string;
   documentName: string;
+  /** Shortest distinguishing suffix among the bounded task-board tabs. */
+  sourceLabel: string;
   revision: number;
   task: ScarpCommentTask;
 }
@@ -60,6 +63,7 @@ export function scanWorkspaceCommentTasks(
   documents: readonly StudioDocument[],
 ): WorkspaceTaskReport {
   const bounded = documents.slice(0, MAX_TASK_BOARD_DOCUMENTS);
+  const sourceLabels = disambiguateDocumentNames(bounded);
   const result: WorkspaceTaskEntry[] = [];
   let units = 0, complete = documents.length <= MAX_TASK_BOARD_DOCUMENTS;
   let examined = 0, skipped = documents.length - bounded.length, totalFound = 0;
@@ -84,6 +88,7 @@ export function scanWorkspaceCommentTasks(
         id: document.id + ':' + task.id,
         documentId: document.id,
         documentName: document.name,
+        sourceLabel: sourceLabels.get(document.id) ?? document.name,
         revision: document.revision,
         task,
       });
@@ -112,7 +117,7 @@ export function filterWorkspaceTasks(
     (options.scope === 'all' || entry.documentId === options.activeId) &&
     (options.kind === 'all' || entry.task.kind === options.kind) &&
     (options.priority === 'all' || entry.task.priority === options.priority) &&
-    (!query || (entry.documentName + ' ' + entry.task.description + ' ' +
+    (!query || (entry.sourceLabel + ' ' + entry.task.description + ' ' +
       entry.task.kind + ' ' + (entry.task.owner ?? '')).toLowerCase().includes(query)));
   return [...filtered].sort((a, b) => options.sort === 'priority'
     ? priorityOrder[a.task.priority] - priorityOrder[b.task.priority] ||

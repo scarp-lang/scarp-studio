@@ -1,0 +1,14 @@
+{
+  "tag": "v0.0.8-alpha.2",
+  "sourceSha": "65dd873ef80347ca31b29b2e0e7b3d798337a568",
+  "releaseUrl": "https://github.com/scarp-lang/scarp/releases/tag/v0.0.8-alpha.2",
+  "windowsX64Zip": {
+    "url": "https://github.com/scarp-lang/scarp/releases/download/v0.0.8-alpha.2/scarp-0.0.8-alpha.2-x86_64-pc-windows-msvc.zip",
+    "sha256": "3e464b80a48d366b22104d13e562be3300fd6712299c83f73d6cb88332031cb2"
+  },
+  "linuxX64": {
+    "archiveUrl": "https://github.com/scarp-lang/scarp/releases/download/v0.0.8-alpha.2/scarp-0.0.8-alpha.2-x86_64-unknown-linux-gnu.tar.gz",
+    "archiveSha256": "0eb7f04b2589792e0cf10490b0d01f2286599f6e0099d647b5fc0b4943c23d71",
+    "executableSha256": "72dc607ea4ed6a56c13f12de8abc9cfbd6b902b0e9d7c53853e3553ccbbf3a3f"
+  }
+}

@@ -1,0 +1,4 @@
+// Distinguish the published alpha.2 subnormal midpoint fix.
+bind samples = [5e-324, 1e-323];
+print(median(samples));
+print(quantile(samples, 0.5));
