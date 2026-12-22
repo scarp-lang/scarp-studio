@@ -33,7 +33,7 @@ import { NativeDialogGate } from './model/dialogGate';
 import { getScarpStarterTemplate, scarpStarterTemplates } from './model/starterTemplates';
 import { runnableSource, compilerActionBlock, compilerActionHint } from './model/compilerReadiness';
 import {
-  MAX_INPUT_BYTES, programInputBytes, programInputValidationError, validateProgramInput,
+  MAX_INPUT_BYTES, MAX_INPUT_LINES, inspectProgramInput, validateProgramInput,
 } from './model/programInput';
 import { exitBlockReason, sameExitEditorState } from './model/exitGuards';
 import { detectScarp, executeScarp, openCompilerDownloads, probeScarp, stopScarp, type ScarpMode } from './services/compiler';
@@ -328,9 +328,8 @@ export default function App() {
   const bookmarkSequence = useRef(0);
   const pendingInsightJump = useRef<InsightNavigation | null>(null);
   const documentLabels = useMemo(() => disambiguateDocumentNames(documents), [documents]);
-  const stdinValidationError = useMemo(
-    () => programInputValidationError(stdinText), [stdinText],
-  );
+  const stdinInspection = useMemo(() => inspectProgramInput(stdinText), [stdinText]);
+  const stdinValidationError = stdinInspection.error;
   const actionState = {
     native: isTauri(), busy: busy || compilerBusy || compilerSelecting || compilerScanning,
     source: active, inputError: stdinValidationError,
@@ -2891,8 +2890,9 @@ export default function App() {
                 placeholder="Optional UTF-8 input for read_line()"
               />
               <div id="scarp-stdin-help" className="compiler-meta">
-                {programInputBytes(stdinText)} / {MAX_INPUT_BYTES} UTF-8 bytes ·
-                Max 4096 bytes per line and 256 lines. Input is not saved;
+                {stdinInspection.bytes} / {MAX_INPUT_BYTES} UTF-8 bytes ·
+                {' '}{stdinInspection.lines} / {MAX_INPUT_LINES} supplied lines ·
+                Max 4096 bytes per line. Input is not saved;
                 avoid entering passwords or secrets.
                 {stdinValidationError && (
                   <div role="status"><strong>{stdinValidationError}</strong> — edit Program Input before Run.</div>
