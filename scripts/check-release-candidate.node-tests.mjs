@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { checkReleaseCandidate } from './check-release-candidate.mjs';
 
 const roots = [];
-const candidatePath = '.github/release-candidates/v0.0.2-alpha.1.json';
+const candidatePath = '.github/release-candidates/v0.0.2-alpha.2.json';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'scarp-release-gate-'));
@@ -18,7 +18,7 @@ function fixture() {
   };
   const json = (path, value) => write(path, JSON.stringify(value));
   const candidate = {
-    version: '0.0.2-alpha.1', tag: 'v0.0.2-alpha.1', channel: 'prerelease',
+    version: '0.0.2-alpha.2', tag: 'v0.0.2-alpha.2', channel: 'prerelease',
     target: 'windows-x64', compilerCompatibilityVersion: '0.0.6-alpha.20',
     compilerWindowsZipSha256: '68a5ee47f24e2e36dd7fb1fcc6257feaea291d801048f7866bff1a7e4994aca2',
     manualWindowsAcceptanceRequired: true, publicationAuthorized: false,
@@ -32,9 +32,9 @@ function fixture() {
     version: candidate.version, packages: { '': { version: candidate.version } },
   });
   json('src-tauri/tauri.conf.json', { version: candidate.version });
-  write('src-tauri/Cargo.toml', '[package]\nname = "scarp-studio"\nversion = "0.0.2-alpha.1"\n[dependencies]\nversion = "9.9.9"\n');
+  write('src-tauri/Cargo.toml', '[package]\nname = "scarp-studio"\nversion = "0.0.2-alpha.2"\n[dependencies]\nversion = "9.9.9"\n');
   write('src-tauri/Cargo.lock',
-    '[[package]]\nname = "other"\nversion = "9.9.9"\n\n[[package]]\nname = "scarp-studio"\nversion = "0.0.2-alpha.1"\n\n[[package]]\nname = "next"\nversion = "1.0.0"\n');
+    '[[package]]\nname = "other"\nversion = "9.9.9"\n\n[[package]]\nname = "scarp-studio"\nversion = "0.0.2-alpha.2"\n\n[[package]]\nname = "next"\nversion = "1.0.0"\n');
   return { root, write, json, candidate };
 }
 
@@ -46,9 +46,11 @@ describe('read-only Scarp Studio prerelease gate', () => {
   it('accepts six consistent version fields without publishing', () => {
     const { root } = fixture();
     assert.deepEqual(checkReleaseCandidate(root), {
-      version: '0.0.2-alpha.1',
-      tag: 'v0.0.2-alpha.1',
+      version: '0.0.2-alpha.2',
+      tag: 'v0.0.2-alpha.2',
       compilerVersion: '0.0.6-alpha.20',
+      compilerWindowsZipSha256: '68a5ee47f24e2e36dd7fb1fcc6257feaea291d801048f7866bff1a7e4994aca2',
+      windowsInstaller: 'Scarp Studio_0.0.2-alpha.2_x64-setup.exe',
     });
   });
 
@@ -56,10 +58,10 @@ describe('read-only Scarp Studio prerelease gate', () => {
     const fields = [
       (f) => f.json('package.json', { version: '0.0.1-alpha.2' }),
       (f) => f.json('package-lock.json', {
-        version: '0.0.1-alpha.2', packages: { '': { version: '0.0.2-alpha.1' } },
+        version: '0.0.1-alpha.2', packages: { '': { version: '0.0.2-alpha.2' } },
       }),
       (f) => f.json('package-lock.json', {
-        version: '0.0.2-alpha.1', packages: { '': { version: '0.0.1-alpha.2' } },
+        version: '0.0.2-alpha.2', packages: { '': { version: '0.0.1-alpha.2' } },
       }),
       (f) => f.json('src-tauri/tauri.conf.json', { version: '0.0.1-alpha.2' }),
       (f) => f.write('src-tauri/Cargo.toml', '[package]\nversion = "0.0.1-alpha.2"\n'),
@@ -81,7 +83,7 @@ describe('read-only Scarp Studio prerelease gate', () => {
 
   it('rejects an unsafe tag, missing GUI acceptance gate or invalid compiler digest', () => {
     for (const patch of [
-      { tag: 'v0.0.2-alpha.2' },
+      { tag: 'v0.0.2-alpha.3' },
       { manualWindowsAcceptanceRequired: false },
       { compilerWindowsZipSha256: 'not-a-sha256' },
       { compilerWindowsZipSha256: 'b'.repeat(64) },
@@ -97,7 +99,7 @@ describe('read-only Scarp Studio prerelease gate', () => {
 
   it('rejects a self-consistent but different release version before checking package versions', () => {
     const f = fixture();
-    f.json(candidatePath, { ...f.candidate, version: '0.0.2-alpha.2', tag: 'v0.0.2-alpha.2' });
+    f.json(candidatePath, { ...f.candidate, version: '0.0.2-alpha.3', tag: 'v0.0.2-alpha.3' });
     assert.throws(() => checkReleaseCandidate(f.root), /Invalid or publication-enabled/);
   });
 
@@ -119,7 +121,7 @@ describe('read-only Scarp Studio prerelease gate', () => {
     const f = fixture();
     const old = readFileSync(join(f.root, 'src-tauri/Cargo.lock'), 'utf8');
     f.write('src-tauri/Cargo.lock', old.replace(
-      'name = "scarp-studio"\nversion = "0.0.2-alpha.1"',
+      'name = "scarp-studio"\nversion = "0.0.2-alpha.2"',
       'name = "scarp-studio"\nversion = "0.0.1-alpha.2"',
     ));
     assert.throws(() => checkReleaseCandidate(f.root), /Cargo.lock scarp-studio/);
