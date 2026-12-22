@@ -1,12 +1,12 @@
 # Next Scarp Studio pre-release — verification plan
 
-**Target:** v0.0.2-alpha.2 (experimental Windows x64; source candidate).
+**Target:** v0.0.2-beta.1 (experimental Windows x64; source candidate).
 **Last published:** [v0.0.2-alpha.1](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.2-alpha.1).
 **Status:** NOT APPROVED / NOT PUBLISHED. Passing candidate checks or build artifacts do not create a release.
 
 ## 1. Review the exact candidate
 
-Use the approved Studio PR and its exact head; verify the same sources again through a successful protected-main Windows workflow before recording a releasable commit. The [candidate notes](../.github/release-notes/v0.0.2-alpha.2.md) describe this proposed delta and its limitations. PR #82 is the historical first compiler-integrated release, not the source of this candidate. The historical publish workflow for v0.0.1-alpha.2 must not be reused. The owner must separately authorize source merge and publication.
+Use the approved Studio PR and its exact head; verify the same sources again through a successful protected-main Windows workflow before recording a releasable commit. The [candidate notes](../.github/release-notes/v0.0.2-beta.1.md) describe this proposed delta and its limitations. PR #82 is the historical first compiler-integrated release, not the source of this candidate. The historical publish workflow for v0.0.1-alpha.2 must not be reused. The owner must separately authorize source merge and publication.
 
 ## 2. Run the read-only checks
 
@@ -88,9 +88,9 @@ Keep this candidate unreleased until all of these hold:
 - All required checks pass for the **final merged source commit**, not only the PR head.
 - Actual Windows GUI cases are recorded as PASS; blocking safety issues are resolved.
 - The exact release assets and hashes are verified; unsigned Windows warnings and limitations are accurately disclosed.
-- The owner **separately and explicitly approves** publication of `v0.0.2-alpha.2` from the exact source commit.
+- The owner **separately and explicitly approves** publication of `v0.0.2-beta.1` from the exact source commit.
 
-Until then, share only GitHub Actions development artifacts as **unsigned test candidates**, not a GitHub release. The release notes in `.github/release-notes/v0.0.2-alpha.2.md` are a draft, not a publication signal.
+Until then, share only GitHub Actions development artifacts as **unsigned test candidates**, not a GitHub release. The release notes in `.github/release-notes/v0.0.2-beta.1.md` are a draft, not a publication signal.
 
 ## References
 

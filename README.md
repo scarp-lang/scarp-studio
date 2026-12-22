@@ -5,7 +5,7 @@
 ## Published version vs. development work
 
 - **Published:** [v0.0.2-alpha.1](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.2-alpha.1), released 2026-11-24, is an experimental, unsigned Windows x64 compiler-integrated pre-release. Windows WebView2 and a separately installed approved compiler are needed. Comprehensive Windows 11 GUI acceptance remains incomplete.
-- **Next candidate:** v0.0.2-alpha.2 is an unpublished Windows x64 source candidate. It retains the official Scarp v0.0.6-alpha.20 native CI pin; newer compiler versions are not qualified by this change alone.
+- **Next candidate:** v0.0.2-beta.1 is an unpublished Windows x64 source candidate. It retains the official Scarp v0.0.6-alpha.20 native CI pin; newer compiler versions are not qualified by this change alone.
 - **Historical:** [v0.0.1-alpha.2](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.1-alpha.2) is the earlier editor-only release.
 
 ## Features in the compiler-integrated branch
@@ -95,7 +95,7 @@ For repeatable Windows GUI verification, see the [Windows 11 acceptance matrix](
 
 ## Next experimental pre-release candidate
 
-The **unpublished** Windows x64 target is **v0.0.2-alpha.2**. Read the [review-only candidate notes](.github/release-notes/v0.0.2-alpha.2.md) and the [Windows release-preparation guide](docs/next-pre-release.md). The Windows acceptance report binds the candidate version, pinned compiler and exact installer to CI provenance. Offline candidate checks do not publish; exact-head CI, package provenance, real Windows 11 GUI acceptance and separate owner approval are still required.
+The **unpublished** Windows x64 target is **v0.0.2-beta.1**. Read the [review-only candidate notes](.github/release-notes/v0.0.2-beta.1.md) and the [Windows release-preparation guide](docs/next-pre-release.md). The Windows acceptance report binds the candidate version, pinned compiler and exact installer to CI provenance. Offline candidate checks do not publish; exact-head CI, package provenance, real Windows 11 GUI acceptance and separate owner approval are still required.
 
 ## Review and safety gates
 
