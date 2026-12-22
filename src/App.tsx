@@ -14,7 +14,7 @@ import { readScarpSource } from './services/sourceRead';
 import { chooseSourceFolder, readFolderSource, scanSourceFolder, type ScarpProjectRoot } from './services/folders';
 import { disambiguateDocumentNames } from './model/documentLabels';
 import { saveChangesWorkspaceListing } from './model/workspaceSaveRefresh';
-import { preferredProjectDirectory, retainedProjectDirectory, projectTargetForListedSource } from './model/projectTargets';
+import { preferredProjectDirectory, retainedProjectDirectory, projectPathForTarget, projectTargetForListedSource } from './model/projectTargets';
 import { buildQuickOpenEntries, type QuickOpenEntry } from './model/projectQuickOpen';
 import { isCurrentListedSourceRead, resolveListedProjectOpen } from './model/listedProjectOpen';
 import {
@@ -189,15 +189,22 @@ export default function App() {
     const before = liveEditor.current;
     const next = editorReducer(before, action);
     if (next === before) return;
-    const project = selectedFolderRef.current?.path ?? null;
+    const listing = selectedFolderRef.current;
+    const workspace = listing?.path ?? null;
     // Clicking a project-search hit opens/activates a source. Preserve the
     // result list through navigation, but immediately retire it after a
     // selected-project source edit/save/close (including ABA generations).
     // An in-flight search separately checks sessionRevision after each read.
-    if (editorChangeInvalidatesProjectSearch(before.documents, next.documents, project)) {
+    if (editorChangeInvalidatesProjectSearch(before.documents, next.documents, workspace)) {
       invalidateProjectSearch();
     }
     setDiskReview(null);
+    // Explorer search covers the whole workspace, but compiler results belong
+    // to the chosen manifest directory. Read the live target, not the render
+    // in which an async Save/Reload/Replace operation happened to start.
+    const project = listing && projectPathForTarget(
+      listing.path, listing.projectRoots, projectDirectoryRef.current,
+    );
     if (project && projectSourceBuffersChanged(before.documents, next.documents, project)) {
       projectResultEpoch.current++;
       setProjectTestResult(null);
@@ -223,7 +230,12 @@ export default function App() {
   const [folderEntries, setFolderEntries] = useState<FolderEntry[]>([]);
   const [folderDirectories, setFolderDirectories] = useState<string[]>([]);
   const [projectRoots, setProjectRoots] = useState<ScarpProjectRoot[]>([]);
-  const [projectDirectory, setProjectDirectory] = useState('');
+  const [projectDirectory, setProjectDirectoryState] = useState('');
+  const projectDirectoryRef = useRef(projectDirectory);
+  function setProjectDirectory(directory: string): void {
+    projectDirectoryRef.current = directory;
+    setProjectDirectoryState(directory);
+  }
   // Preserve exact folder-listing identity across asynchronous source reads.
   const selectedFolderRef = useRef<{ path: string; files: FolderEntry[]; projectRoots: ScarpProjectRoot[] } | null>(null);
   const [folderListingLimited, setFolderListingLimited] = useState(false);
@@ -393,9 +405,7 @@ export default function App() {
   // The workspace is a browsing root. Project operations deliberately use
   // a chosen manifest directory, which may be nested several levels down.
   // The empty target preserves the old workspace-root behavior.
-  const selectedProjectPath = projectDirectory
-    ? projectRoots.find(root => root.directory === projectDirectory)?.path ?? null
-    : folderPath;
+  const selectedProjectPath = projectPathForTarget(folderPath, projectRoots, projectDirectory);
   const selectedProjectHasManifest = projectRoots.some(root =>
     root.directory === projectDirectory &&
     selectedProjectPath !== null && sameFilePath(root.path, selectedProjectPath));
@@ -946,7 +956,7 @@ export default function App() {
       invalidateProjectSearch();
       selectedFolderRef.current = { path: result.path, files: result.files, projectRoots: result.projectRoots };
       setProjectRoots(result.projectRoots);
-      setProjectDirectory(current => retainedProjectDirectory(current, result.projectRoots));
+      setProjectDirectory(retainedProjectDirectory(projectDirectoryRef.current, result.projectRoots));
       setFolderEntries(result.files);
       setFolderDirectories(result.directories);
       setFolderListingLimited(result.truncated);
@@ -1078,7 +1088,7 @@ export default function App() {
       setFolderEntries(result.files);
       setFolderDirectories(result.directories);
       setProjectRoots(result.projectRoots);
-      setProjectDirectory(current => retainedProjectDirectory(current, result.projectRoots));
+      setProjectDirectory(retainedProjectDirectory(projectDirectoryRef.current, result.projectRoots));
       setFolderListingLimited(result.truncated);
       setUnavailableProjectFolders(result.unavailableFolders);
       return true;
@@ -1586,7 +1596,7 @@ export default function App() {
         filePickerInProgress.current || selectionInProgress.current ||
         nativeDialogGate.current.isActive) return;
     if (directory && !projectRoots.some(root => root.directory === directory)) return;
-    if (directory === projectDirectory) return;
+    if (directory === projectDirectoryRef.current) return;
     setProjectDirectory(directory);
     projectResultEpoch.current++;
     setProjectTestResult(null);
