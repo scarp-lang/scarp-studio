@@ -1,6 +1,7 @@
 import {
   scanScarpSource, type InsightToken, type SourceLexResult,
 } from '../language/sourceLex';
+import { unicodeSafePreviewBounds } from './utf8Text';
 
 /** Read-only task references extracted strictly from Scarp line comments.
  * They are not executable directives or automatically created GitHub issues.
@@ -50,14 +51,19 @@ const kinds: readonly ScarpTaskKind[] = [
 ];
 const validQuery = (query: string): boolean =>
   query.length <= 120 && !/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(query);
-const safeLabel = (text: string): string =>
-  text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ' ')
-    .replace(/[ \t]+/g, ' ').trim().slice(0, MAX_TASK_LABEL_UNITS);
+function safeLabel(text: string): string {
+  const normalized = text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ' ')
+    .replace(/[ \t]+/g, ' ').trim();
+  const { end } = unicodeSafePreviewBounds(normalized, 0, MAX_TASK_LABEL_UNITS);
+  // Skip a split scalar rather than extending past the display limit.
+  return normalized.slice(0, end > MAX_TASK_LABEL_UNITS ? MAX_TASK_LABEL_UNITS - 1 : end);
+}
 
-function parseTask(comment: InsightToken): ScarpCommentTask | null {
-  if (comment.kind !== 'comment' || comment.previewTruncated ||
-      !comment.text.startsWith('//')) return null;
-  const body = comment.text.slice(2);
+function parseTask(source: string, comment: InsightToken): ScarpCommentTask | null {
+  if (comment.kind !== 'comment' || !source.startsWith('//', comment.start)) return null;
+  // The lexical index has already bounded the source and identified this
+  // exact line-comment range. Its short preview is for display, not parsing.
+  const body = source.slice(comment.start + 2, comment.end);
   // Only a standalone task word in the line comment qualifies. Requiring a
   // preceding boundary avoids e.g. METHOD TODOING, TODO_thing or BASETODO.
   const matches = /(?:^|[\s,;*-])(?<kind>TODO|FIXME|BUG|REVIEW|NOTE|HACK|XXX)\b/ig;
@@ -68,9 +74,9 @@ function parseTask(comment: InsightToken): ScarpCommentTask | null {
   const markerOffset = comment.start + 2 + markerInBody;
   let rest = body.slice(markerInBody + kind.length);
   let owner: string | null = null;
-  const annotation = /^\s*[\[(]([A-Za-z_][A-Za-z_0-9-]{0,35})[\])]/.exec(rest);
+  const annotation = /^\s*(?:\(([A-Za-z_][A-Za-z_0-9-]{0,35})\)|\[([A-Za-z_][A-Za-z_0-9-]{0,35})\])/.exec(rest);
   if (annotation) {
-    owner = annotation[1].slice(0, MAX_TASK_OWNER_UNITS);
+    owner = (annotation[1] ?? annotation[2]).slice(0, MAX_TASK_OWNER_UNITS);
     rest = rest.slice(annotation[0].length);
   }
   const description = safeLabel(rest.replace(/^\s*[:—-]\s*/, ''));
@@ -99,7 +105,7 @@ export function findScarpCommentTasks(
   let totalFound = 0;
   for (const token of lexical.tokens) {
     if (token.kind !== 'comment') continue;
-    const task = parseTask(token);
+    const task = parseTask(source, token);
     if (!task) continue;
     totalFound++;
     if (tasks.length < MAX_SCARP_COMMENT_TASKS) tasks.push(task);
@@ -129,7 +135,7 @@ export function currentTaskPosition(
   const comment = scan.tokens.find(token =>
     token.kind === 'comment' && token.start <= task.offset && token.end >= task.end);
   if (!comment) return null;
-  const current = parseTask(comment);
+  const current = parseTask(source, comment);
   return current && current.id === task.id &&
     current.line === task.line && current.column === task.column
     ? { line: current.line, column: current.column } : null;

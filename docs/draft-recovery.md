@@ -18,7 +18,8 @@ timings are best effort: a sudden process termination can lose edits made
 since the last successful checkpoint.
 
 A checkpoint contains the exact current text of all dirty editor tabs and
-their display basenames. Clean saved files, original absolute paths, previous
+their display basenames, plus a UTF-8 BOM marker when present.
+Clean saved files, original absolute paths, previous
 saved versions, compiler output, command history, program input and credentials
 are not collected as separate metadata. Source text itself may contain
 sensitive information.

@@ -11,6 +11,7 @@ export const MAX_RECOVERY_NAME_UNITS = 120;
 export interface RecoveryDraft {
   name: string;
   content: string;
+  utf8Bom?: true;
 }
 export interface RecoveryCheckpoint {
   version: 1;
@@ -62,7 +63,8 @@ function validateDrafts(raw: unknown): RecoveryResult<RecoveryDraft[]> {
   let units = 0;
   for (const value of raw) {
     const item = record(value);
-    if (!item || !exactKeys(item, ['name', 'content']) ||
+    if (!item || !(exactKeys(item, ['name', 'content']) ||
+        (exactKeys(item, ['name', 'content', 'utf8Bom']) && item.utf8Bom === true)) ||
         !validName(item.name) || typeof item.content !== 'string') {
       return failure('Invalid recovery draft metadata.');
     }
@@ -75,7 +77,8 @@ function validateDrafts(raw: unknown): RecoveryResult<RecoveryDraft[]> {
     } catch {
       return failure('A recovery draft contains invalid source text.');
     }
-    drafts.push({ name: item.name, content: item.content });
+    drafts.push({ name: item.name, content: item.content,
+      ...(item.utf8Bom === true ? { utf8Bom: true } : {}) });
   }
   return { ok: true, value: drafts };
 }
@@ -110,7 +113,8 @@ export function captureRecoveryCheckpoint(
     } catch {
       return failure('An unsaved tab contains invalid or oversized source text.');
     }
-    drafts.push({ name: recoveryDraftName(document.recoveredDraft ?? document.name), content: document.content });
+    drafts.push({ name: recoveryDraftName(document.recoveredDraft ?? document.name),
+      content: document.content, ...(document.utf8Bom ? { utf8Bom: true } : {}) });
   }
   return { ok: true, value: drafts.length ? { version: 1, createdAt, drafts } : null };
 }
@@ -159,5 +163,6 @@ export function sameRecoveryDrafts(
 ): boolean {
   if (left === null || right === null) return left === right;
   return left.drafts.length === right.drafts.length && left.drafts.every((item, i) =>
-    item.name === right.drafts[i].name && item.content === right.drafts[i].content);
+    item.name === right.drafts[i].name && item.content === right.drafts[i].content &&
+    item.utf8Bom === right.drafts[i].utf8Bom);
 }

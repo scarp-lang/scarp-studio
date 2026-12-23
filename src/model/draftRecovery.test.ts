@@ -206,6 +206,19 @@ describe('recover into new untitled editor documents', () => {
     expect(capture(state.documents)?.drafts).toEqual([{ name: 'main.srp', content: 'old' }]);
   });
 
+  it('retains the BOM option without adding it to the Monaco text', () => {
+    const state = editorReducer(initialEditorState, {
+      type: 'restore-drafts', drafts: [{ name: 'main.srp', content: 'draft', utf8Bom: true }],
+    });
+    const restored = state.documents.at(-1)!;
+    expect(restored.content).toBe('draft');
+    expect(restored.utf8Bom).toBe(true);
+    expect(capture(state.documents)?.drafts).toEqual([
+      { name: 'main.srp', content: 'draft', utf8Bom: true },
+    ]);
+    expect(isUnchangedSnapshot(restored, { ...restored, utf8Bom: undefined })).toBe(false);
+  });
+
   it('rejects invalid and oversized restore batches atomically', () => {
     for (const drafts of [[], [{ name: '../bad.srp', content: 'x' }],
       [{ name: 'huge.srp', content: 'x'.repeat(MAX_RECOVERY_SOURCE_UNITS + 1) }]]) {

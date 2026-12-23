@@ -4,6 +4,7 @@ import {
   resolveSourceBookmarks, bookmarkTargetForCurrentSource,
   filterSourceBookmarks, bookmarkSourceLine,
   MAX_BOOKMARKS_PER_DOCUMENT, MAX_STUDIO_BOOKMARKS,
+  MAX_BOOKMARK_SOURCE_LINES,
 } from './sourceBookmarks';
 import type { StudioDocument } from './documents';
 
@@ -169,5 +170,46 @@ describe('session-only source bookmarks', () => {
     expect(a).toEqual(b);
     expect(a).not.toBe(b);
     expect(source.content).toBe('hello\nworld');
+  });
+
+  it('reads the latest source snapshot once per bookmarked document', () => {
+    let content = Array.from({ length: 40 }, (_, i) => 'line ' + i).join('\r\n');
+    const marks = Array.from({ length: 40 }, (_, i) => bookmark(content, i + 1, 3));
+    let reads = 0;
+    const observed = {
+      ...doc(content),
+      get content() { reads++; return content; },
+    };
+    expect(resolveSourceBookmarks(marks, [observed]).map(row => row.location.status))
+      .toEqual(Array(40).fill('current'));
+    expect(reads).toBe(1);
+    content = 'header 🚀\r\n' + content;
+    expect(resolveSourceBookmarks(marks, [observed]).map(row => row.location.line))
+      .toEqual(Array.from({ length: 40 }, (_, i) => i + 2));
+    expect(reads).toBe(2);
+  });
+
+  it('matches single-bookmark behavior across mixed tabs, moves and ambiguous anchors', () => {
+    const a = bookmark('first\r\nmove\r\nkeep\r\ngone', 1);
+    const moved = bookmark('first\r\nmove\r\nkeep\r\ngone', 2);
+    const current = bookmark('first\r\nmove\r\nkeep\r\ngone', 3);
+    const deleted = bookmark('first\r\nmove\r\nkeep\r\ngone', 4);
+    const large = { ...a, documentId: 'large' };
+    const closed = { ...a, documentId: 'closed' };
+    const invalid = { ...a, anchor: '' };
+    const docs = [
+      doc('absent\r\nfirst\r\nkeep\r\nmove\r\nfirst', 3),
+      { ...doc('x\n'.repeat(MAX_BOOKMARK_SOURCE_LINES)), id: 'large' },
+    ];
+    const marks = [large, a, closed, moved, current, invalid, deleted];
+    const batch = resolveSourceBookmarks(marks, docs);
+    expect(batch.map(row => row.location)).toEqual(
+      marks.map(mark => resolveSourceBookmark(mark, docs)),
+    );
+    expect(batch.map(row => row.location.status)).toEqual([
+      'unavailable', 'stale', 'closed', 'relocated', 'current', 'stale', 'stale',
+    ]);
+    expect(batch[1].location.reason).toMatch(/Multiple identical/);
+    expect(batch[6].location.reason).toMatch(/changed or was removed/);
   });
 });
