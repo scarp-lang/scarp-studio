@@ -131,7 +131,9 @@ function diagnosticsForSource(
   if (isDirty(document)) result.push(review(
     'dirty','information','Source has unsaved editor changes.',document));
   if (!metrics.complete) result.push(review(
-    'incomplete','review','Source analysis reached a safety budget.',document));
+    'incomplete','review',lexical.issues.some(issue => issue.kind === 'source-limit' || issue.kind === 'token-limit')
+      ? 'Source analysis reached a safety budget.'
+      : 'Source analysis stopped at a malformed comment or raw string.',document));
   if (metrics.lineEnding === 'mixed') result.push(review(
     'mixed-newline','review','Mixed CRLF, CR or LF line endings.',document));
   if (metrics.mixedIndentLines > 0) result.push(review(

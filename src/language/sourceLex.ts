@@ -7,11 +7,14 @@ export const MAX_INSIGHT_TOKENS = 24000;
 export const MAX_INSIGHT_ISSUES = 128;
 export const MAX_TOKEN_PREVIEW_UNITS = 240;
 export const MAX_COMMENT_PREVIEW_UNITS = 2048;
+// Matches the current compiler's bounded raw delimiter width.
+const MAX_RAW_FENCE_HASHES = 16;
 
 export type InsightTokenKind =
   'identifier' | 'number' | 'string' | 'comment' | 'operator' | 'delimiter';
 export type SourceLexIssueKind =
-  'unterminated-string' | 'token-limit' | 'source-limit' | 'invalid-control';
+  'unterminated-string' | 'unterminated-block-comment' | 'raw-fence-limit' |
+  'token-limit' | 'source-limit' | 'invalid-control';
 
 export interface InsightToken {
   kind: InsightTokenKind;
@@ -157,6 +160,60 @@ export function scanScarpSource(source: string): SourceLexResult {
           source.charCodeAt(cursor.offset) !== 13) advance();
       if (!emit('comment', start, MAX_COMMENT_PREVIEW_UNITS)) break;
       continue;
+    }
+    if (unit === 47 && next === 42) {
+      advance();
+      advance();
+      let depth = 1;
+      while (cursor.offset < source.length && depth !== 0) {
+        const first = source.charCodeAt(cursor.offset);
+        const second = source.charCodeAt(cursor.offset + 1);
+        if (first === 47 && second === 42) {
+          depth++;
+          advance();
+        } else if (first === 42 && second === 47) {
+          depth--;
+          advance();
+        }
+        advance();
+      }
+      if (depth !== 0) {
+        result.complete = false;
+        issue('unterminated-block-comment', 'Block comment is not closed.', start);
+      }
+      // Keep nested comment contents out of the declaration, import,
+      // replacement and comment-task streams. Only the preview is bounded;
+      // consumers retain the full opaque region's exact UTF-16 span.
+      if (!emit('comment', start, MAX_COMMENT_PREVIEW_UNITS)) break;
+      continue;
+    }
+    if (unit === 114 && next === 35) {
+      let openingQuote = cursor.offset + 1;
+      while (source.charCodeAt(openingQuote) === 35) openingQuote++;
+      if (source.charCodeAt(openingQuote) === 34) {
+        const hashes = openingQuote - cursor.offset - 1;
+        if (hashes > MAX_RAW_FENCE_HASHES) {
+          // The compiler rejects this opener. Quarantine the remainder
+          // rather than scanning against an unbounded delimiter or deriving
+          // actionable code/navigation from the malformed body.
+          issue('raw-fence-limit', 'Raw string fence exceeds 16 hash marks.', start);
+          result.complete = false;
+          while (cursor.offset < source.length) advance();
+        } else {
+          const delimiter = '"'.concat('#'.repeat(hashes));
+          while (cursor.offset <= openingQuote) advance();
+          while (cursor.offset < source.length &&
+                 !source.startsWith(delimiter, cursor.offset)) advance();
+          if (cursor.offset === source.length) {
+            issue('unterminated-string', 'Fenced raw string is not closed.', start);
+            result.complete = false;
+          } else {
+            for (let index = 0; index < delimiter.length; index++) advance();
+          }
+        }
+        if (!emit('string', start, MAX_TOKEN_PREVIEW_UNITS)) break;
+        continue;
+      }
     }
     if (unit === 34) {
       advance();

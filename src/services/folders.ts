@@ -7,7 +7,7 @@ import {
   collectTopLevelScarpNames, collectBrowseableScarpFolders,
   selectBalancedScarpProjectNames, safeRelativeScarpDirectory, safeRelativeScarpSourceName,
   MAX_DISPLAYED_SCARP_FILES,
-  MAX_SCANNED_SCARP_DIRECTORIES, MAX_SCARP_FOLDER_DEPTH,
+  MAX_SCANNED_SCARP_DIRECTORIES, MAX_SCARP_FOLDER_DEPTH, MAX_INSPECTED_FOLDER_ENTRIES,
   type ScarpProjectNameGroup,
 } from '../model/folderListing';
 
@@ -28,6 +28,8 @@ export interface ScarpFolderScan {
   /** Discovered project roots; only directories with a regular manifest qualify. */
   projectRoots: ScarpProjectRoot[];
   truncated: boolean;
+  /** True only when all browseable directories were inspected for manifests. */
+  manifestDiscoveryComplete: boolean;
   unavailableFolders: string[];
 }
 export async function chooseSourceFolder(): Promise<ScarpFolderScan | null> {
@@ -55,6 +57,7 @@ export async function scanSourceFolder(path: string): Promise<ScarpFolderScan> {
   const groups: ScarpProjectNameGroup[] = [];
   const unavailableFolders: string[] = [];
   let truncated = false;
+  let manifestDiscoveryComplete = true;
 
   for (let index = 0; index < queue.length; index++) {
     const current = queue[index];
@@ -64,6 +67,7 @@ export async function scanSourceFolder(path: string): Promise<ScarpFolderScan> {
     } catch (error) {
       if (!current.directory) throw error;
       unavailableFolders.push(current.directory);
+      manifestDiscoveryComplete = false;
       continue;
     }
     // Metadata-only manifest detection: never parse or execute a project
@@ -76,9 +80,13 @@ export async function scanSourceFolder(path: string): Promise<ScarpFolderScan> {
     const listing = collectTopLevelScarpNames(entries);
     groups.push({ directory: current.directory, names: listing.names });
     truncated ||= listing.truncated;
+    if (entries.length > MAX_INSPECTED_FOLDER_ENTRIES) manifestDiscoveryComplete = false;
     const children = collectBrowseableScarpFolders(entries);
     if (current.depth >= MAX_SCARP_FOLDER_DEPTH) {
-      if (children.length) truncated = true;
+      if (children.length) {
+        truncated = true;
+        manifestDiscoveryComplete = false;
+      }
       continue;
     }
     for (const name of children) {
@@ -86,11 +94,13 @@ export async function scanSourceFolder(path: string): Promise<ScarpFolderScan> {
       // failing paths never enter the queue and can bypass the 64-slot cap.
       if (directories.length + 1 >= MAX_SCANNED_SCARP_DIRECTORIES) {
         truncated = true;
+        manifestDiscoveryComplete = false;
         break;
       }
       const relative = current.directory ? current.directory + '/' + name : name;
       if (!safeRelativeScarpDirectory(relative)) {
         truncated = true;
+        manifestDiscoveryComplete = false;
         continue;
       }
       directories.push(relative);
@@ -100,6 +110,7 @@ export async function scanSourceFolder(path: string): Promise<ScarpFolderScan> {
         queue.push({ directory: relative, absolute: childPath, depth: current.depth + 1 });
       } catch {
         unavailableFolders.push(relative);
+        manifestDiscoveryComplete = false;
       }
     }
   }
@@ -124,7 +135,7 @@ export async function scanSourceFolder(path: string): Promise<ScarpFolderScan> {
   }));
   const files = resolved.filter((file): file is FolderFile => file !== null);
   truncated ||= files.length !== resolved.length;
-  return { path, files, directories, projectRoots, truncated, unavailableFolders };
+  return { path, files, directories, projectRoots, truncated, unavailableFolders, manifestDiscoveryComplete };
 }
 
 /** Only currently listed Scarp paths can be opened through the Explorer. */

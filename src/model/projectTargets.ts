@@ -13,13 +13,13 @@ export interface ScannedManifestRoot {
 /** If the user selected a project directly, retain that root. If a parent
  * workspace contains exactly one nested manifest project, choose it so Run
  * Project / Verify Project are not left pointed at a manifest-less parent.
- * Multiple nested projects require an explicit user choice.
+ * Incomplete discovery cannot establish uniqueness; choose a nested project explicitly.
  */
 export function preferredProjectDirectory(
-  roots: readonly ScannedManifestRoot[],
+  roots: readonly ScannedManifestRoot[], manifestDiscoveryComplete = true,
 ): string {
   if (roots.some(root => root.directory === '')) return '';
-  return roots.length === 1 ? roots[0].directory : '';
+  return manifestDiscoveryComplete && roots.length === 1 ? roots[0].directory : '';
 }
 
 /** A normal Explorer refresh keeps an explicit target. If that manifest was
