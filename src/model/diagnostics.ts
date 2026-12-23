@@ -92,6 +92,14 @@ export function diagnosticBelongsToSource(diagnosticPath: string, sourcePath: st
 export function diagnosticSourcePosition(
   diagnostic: ScarpDiagnostic | null, sourcePath: string, content: string,
 ): { lineNumber: number; column: number } | null {
+  const anchor = resolveDiagnosticSourceAnchor(diagnostic, sourcePath, content);
+  return anchor && { lineNumber: anchor.lineNumber, column: anchor.column };
+}
+
+/** Resolve the immutable source line once for caret placement and marker spans. */
+export function resolveDiagnosticSourceAnchor(
+  diagnostic: ScarpDiagnostic | null, sourcePath: string, content: string,
+): { lineNumber: number; column: number; sourceLine: string } | null {
   if (!diagnostic?.path || diagnostic.line === null || diagnostic.column === null ||
       !diagnosticBelongsToSource(diagnostic.path, sourcePath)) return null;
   // If the main file imports other modules, a basename-only diagnostic could
@@ -100,14 +108,26 @@ export function diagnosticSourcePosition(
       /^\s*(?:pub\s+)?import\s+["']/m.test(content)) return null;
   const line = sourceLineAt(content, diagnostic.line);
   if (line === null) return null;
-  // An insertion-point diagnostic can legitimately identify the column
-  // immediately after the last Unicode scalar.
-  const scalarCount = Array.from(line).length;
-  if (diagnostic.column < 1 || diagnostic.column > scalarCount + 1) return null;
-  return {
-    lineNumber: diagnostic.line,
-    column: scalarColumnToUtf16(line, diagnostic.column),
-  };
+  const column = advanceScalars(line, 0, diagnostic.column - 1);
+  return column === null ? null :
+    { lineNumber: diagnostic.line, column: column + 1, sourceLine: line };
+}
+
+/** Advance from a known scalar boundary without allocating a code-point array.
+ * A step ending at EOL is valid; only a step that would pass it is rejected.
+ */
+export function advanceScalars(
+  sourceLine: string, start: number, count: number,
+): number | null {
+  if (!Number.isSafeInteger(start) || start < 0 || start > sourceLine.length ||
+      !Number.isSafeInteger(count) || count < 0 || count > sourceLine.length - start) return null;
+  let offset = start;
+  for (let seen = 0; seen < count; seen++) {
+    const scalar = sourceLine.codePointAt(offset);
+    if (scalar === undefined) return null;
+    offset += scalar > 0xffff ? 2 : 1;
+  }
+  return offset;
 }
 
 /** Scarp columns are Unicode scalar values, while Monaco uses UTF-16 offsets. */

@@ -41,6 +41,11 @@ export interface BookmarkFilters {
   order: 'created' | 'source';
 }
 
+function closedBookmark(): BookmarkLocation {
+  return { status: 'closed', line: null, column: null,
+    reason: 'The source tab is closed. Reopen it to create a new bookmark.' };
+}
+
 function lineStarts(source: string): number[] | null {
   if (source.length > MAX_BOOKMARK_SOURCE_UNITS) return null;
   const starts = [0];
@@ -132,37 +137,50 @@ export function resolveSourceBookmark(
   documents: readonly StudioDocument[],
 ): BookmarkLocation {
   const document = documents.find(item => item.id === bookmark.documentId);
-  if (!document) {
-    return { status: 'closed', line: null, column: null,
-      reason: 'The source tab is closed. Reopen it to create a new bookmark.' };
-  }
+  if (!document) return closedBookmark();
+  const source = document.content;
+  return resolveBookmarkInSource(bookmark, source, () => lineStarts(source), (anchor, starts) => {
+    let match: number | undefined;
+    for (let index = 0; index < starts.length; index++) {
+      if (lineText(source, starts, index) !== anchor) continue;
+      if (match !== undefined) return null;
+      match = index + 1;
+    }
+    return match;
+  });
+}
+
+type AnchorMatch = number | null | undefined; // unique, ambiguous, or absent
+
+function resolveBookmarkInSource(
+  bookmark: SourceBookmark,
+  source: string,
+  readStarts: () => readonly number[] | null,
+  findMatch: (anchor: string, starts: readonly number[]) => AnchorMatch,
+): BookmarkLocation {
   if (!safeLineAnchor(bookmark.anchor)) {
     return { status: 'stale', line: null, column: null,
       reason: 'Invalid or empty bookmark anchor.' };
   }
-  const starts = lineStarts(document.content);
+  const starts = readStarts();
   if (!starts) {
     return { status: 'unavailable', line: null, column: null,
       reason: 'Source exceeds the bookmark analysis budget.' };
   }
   if (bookmark.originalLine <= starts.length &&
-      lineText(document.content, starts, bookmark.originalLine - 1) === bookmark.anchor) {
+      lineText(source, starts, bookmark.originalLine - 1) === bookmark.anchor) {
     return {
       status: 'current', line: bookmark.originalLine,
       column: Math.min(bookmark.originalColumn, bookmark.anchor.length + 1),
       reason: null,
     };
   }
-  let matchingLine: number | null = null;
-  for (let index = 0; index < starts.length; index++) {
-    if (lineText(document.content, starts, index) !== bookmark.anchor) continue;
-    if (matchingLine !== null) {
-      return { status: 'stale', line: null, column: null,
-        reason: 'Multiple identical lines exist; select the desired line again.' };
-    }
-    matchingLine = index + 1;
-  }
+  const matchingLine = findMatch(bookmark.anchor, starts);
   if (matchingLine === null) {
+    return { status: 'stale', line: null, column: null,
+      reason: 'Multiple identical lines exist; select the desired line again.' };
+  }
+  if (matchingLine === undefined) {
     return { status: 'stale', line: null, column: null,
       reason: 'The original source line has changed or was removed.' };
   }
@@ -177,9 +195,57 @@ export function resolveSourceBookmarks(
   bookmarks: readonly SourceBookmark[],
   documents: readonly StudioDocument[],
 ): ResolvedBookmark[] {
-  return bookmarks.slice(0, MAX_STUDIO_BOOKMARKS).map(bookmark => ({
-    bookmark, location: resolveSourceBookmark(bookmark, documents),
-  }));
+  const bounded = bookmarks.slice(0, MAX_STUDIO_BOOKMARKS);
+  const anchorsByDocument = new Map<string, Set<string>>();
+  for (const bookmark of bounded) {
+    let anchors = anchorsByDocument.get(bookmark.documentId);
+    if (!anchors) {
+      anchors = new Set();
+      anchorsByDocument.set(bookmark.documentId, anchors);
+    }
+    if (safeLineAnchor(bookmark.anchor)) anchors.add(bookmark.anchor);
+  }
+
+  // Cache only within this resolution. The next editor snapshot must never
+  // reuse line offsets from an earlier revision or Save As.
+  const resolveByDocument = new Map<string, (bookmark: SourceBookmark) => BookmarkLocation>();
+  for (const document of documents) {
+    const anchors = anchorsByDocument.get(document.id);
+    if (!anchors || resolveByDocument.has(document.id)) continue;
+    const source = document.content;
+    let starts: number[] | null | undefined;
+    let matchingLines: Map<string, number | null> | undefined;
+    resolveByDocument.set(document.id, bookmark => resolveBookmarkInSource(
+      bookmark,
+      source,
+      () => {
+        if (starts === undefined) starts = lineStarts(source);
+        return starts;
+      },
+      (anchor, offsets) => {
+        // Most bookmarks still match their original line. Only scan for
+        // relocations once a bookmark actually needs it, and retain just the
+        // requested anchors, not copies of every line in a large source.
+        if (!matchingLines) {
+          matchingLines = new Map();
+          for (let index = 0; index < offsets.length; index++) {
+            const line = lineText(source, offsets, index);
+            if (anchors.has(line)) {
+              matchingLines.set(line, matchingLines.has(line) ? null : index + 1);
+            }
+          }
+        }
+        return matchingLines.get(anchor);
+      },
+    ));
+  }
+  return bounded.map(bookmark => {
+    const resolve = resolveByDocument.get(bookmark.documentId);
+    return {
+      bookmark,
+      location: resolve ? resolve(bookmark) : closedBookmark(),
+    };
+  });
 }
 export function removeSourceBookmark(
   bookmarks: readonly SourceBookmark[], id: string,

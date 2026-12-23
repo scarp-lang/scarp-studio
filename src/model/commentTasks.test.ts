@@ -71,10 +71,35 @@ describe('Scarp comment task inventory', () => {
     expect(currentTaskPosition(source, { ...task, column: 999 })).toBeNull();
   });
 
-  it('never uses a token preview that omitted the task tail', () => {
-    const source = '// ' + 'a'.repeat(2100) + ' TODO: invisible in preview';
+  it('finds a marker beyond the bounded lexical preview at its exact offset', () => {
+    const source = '"// FIXME: fake"\r\n// ' + 'a'.repeat(2100) +
+      ' TODO[build]: visible from the original source\r\n// NOTE: next line';
     const result = findScarpCommentTasks(source);
-    expect(result.tasks).toEqual([]);
+    expect(result.complete).toBe(true);
+    expect(result.tasks.map(t => t.description))
+      .toEqual(['visible from the original source', 'next line']);
+    const task = result.tasks[0];
+    expect(task.owner).toBe('build');
+    expect(task.offset).toBe(source.indexOf('TODO'));
+    expect(task.column).toBe(2105);
+    expect(currentTaskPosition(source, task)).toEqual({ line: 2, column: 2105 });
+  });
+
+  it('does not drop an early task merely because its comment is long', () => {
+    const source = '// TODO: ' + 'a'.repeat(2200) + '\n// done';
+    expect(findScarpCommentTasks(source).tasks[0].description).toBe('a'.repeat(180));
+  });
+
+  it.each(['(owner]', '[owner)'])('rejects a mismatched owner annotation %s', (owner) => {
+    const task = findScarpCommentTasks('// TODO' + owner + ': work').tasks[0];
+    expect(task.owner).toBeNull();
+    expect(task.description).toBe(owner + ': work');
+  });
+
+  it('does not display half of a supplementary Unicode character', () => {
+    const before = 'a'.repeat(179);
+    const report = findScarpCommentTasks('// TODO: ' + before + '😀tail');
+    expect(report.tasks[0].description).toBe(before);
   });
 
   it('caps listed tasks while exposing that the source has more', () => {
