@@ -39,7 +39,9 @@ export function SourceBookmarksPanel({
     resolved, activeId, { scope, status, query, order },
   ), [resolved, activeId, scope, status, query, order]);
   const pages = Math.max(1, Math.ceil(filtered.length/pageSize));
-  const currentPage = Math.min(page,pages);
+  // Deleting the last page can leave the stored request above the page
+  // count. Navigation must step from the page the reader actually sees.
+  const currentPage = Math.min(page, pages);
   const shown = filtered.slice((currentPage-1)*pageSize,currentPage*pageSize);
   const canAdd = !!activeId && documents.some(doc => doc.id === activeId);
   return <section className="sidebar-section bookmarks-panel"
@@ -130,10 +132,10 @@ export function SourceBookmarksPanel({
         </div>
         {pages > 1 && <div className="insights-pages">
           <button type="button" disabled={currentPage === 1}
-            onClick={() => setPage(p => Math.max(1,p-1))}>Previous</button>
+            onClick={() => setPage(currentPage - 1)}>Previous</button>
           <span>Page {currentPage} / {pages}</span>
           <button type="button" disabled={currentPage === pages}
-            onClick={() => setPage(p => Math.min(pages,p+1))}>Next</button>
+            onClick={() => setPage(currentPage + 1)}>Next</button>
         </div>}
       </div>
     </div>

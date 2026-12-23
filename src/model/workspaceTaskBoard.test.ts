@@ -31,6 +31,22 @@ describe('read-only workspace task board scanning',()=>{
     expect(report.tasks.map(e=>e.documentId)).toEqual(['a.srp','b.srp','b.srp']);
     expect(report).toMatchObject({high:1,normal:1,low:1,totalFound:3});
   });
+  it('qualifies colliding task sources and filters by the displayed folder',()=>{
+    const text='// TODO: same task';
+    const list=[
+      {...doc('main.srp',text),id:'north',path:'C:/workspace/north/src/main.srp'},
+      {...doc('main.srp',text),id:'south',path:'C:/workspace/south/src/main.srp'},
+      doc('helper.srp',text),
+    ];
+    const report=scanWorkspaceCommentTasks(list);
+    expect(report.tasks.map(entry=>entry.sourceLabel))
+      .toEqual(['north/src/main.srp','south/src/main.srp','helper.srp']);
+    expect(filterWorkspaceTasks(report.tasks,{...filter,query:'SOUTH/src'}).map(entry=>entry.documentId))
+      .toEqual(['south']);
+    expect(filterWorkspaceTasks(report.tasks,{...filter,query:'main.srp'}).map(entry=>entry.documentId))
+      .toEqual(['north','south']);
+    expect(currentWorkspaceTaskTarget(report.tasks[1],list)).toMatchObject({documentId:'south',line:1});
+  });
   it('marks documents excluded beyond the tab limit',()=>{
     const items=Array.from({length:MAX_TASK_BOARD_DOCUMENTS+4},
       (_,i)=>doc('file'+i+'.srp','// TODO: '+i));
