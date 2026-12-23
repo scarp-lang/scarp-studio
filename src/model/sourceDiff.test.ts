@@ -88,6 +88,35 @@ describe('Scarp Working Changes snapshot-only line diff', () => {
     expect(result.hunks).toHaveLength(2);
   });
 
+  it('shows exact sparse edits beyond the dense matrix budget, including line endings', () => {
+    const middle = Array.from({ length: 2200 }, (_, i) => `shared ${i}\n`).join('');
+    const saved = 'first\r\n' + middle + 'remove me\nlast';
+    const current = 'first\ninsert me\n' + middle + 'last';
+    const report = compareScarpSnapshots(saved, current);
+    expect(report).toMatchObject({
+      status: 'ready', hunkCount: 2, addedLines: 2, removedLines: 2, truncated: false,
+    });
+    expect(report.hunks[0].lines.filter(line => line.kind !== 'context')
+      .map(line => [line.kind, line.beforeLine, line.afterLine, line.preview])).toEqual([
+      ['removed', 1, null, 'first'],
+      ['added', null, 1, 'first'],
+      ['added', null, 2, 'insert me'],
+    ]);
+    expect(report.hunks[1].lines.find(line => line.kind === 'removed'))
+      .toMatchObject({ beforeLine: 2202, preview: 'remove me' });
+  });
+
+  it('accepts exact sparse distance at the band edge and rejects one more edit', () => {
+    const middle = Array.from({ length: 900 }, (_, i) => 'repeat ' + i % 3);
+    const original = ['first', ...middle, 'last'].join('\n');
+    const insertions = Array.from({ length: 12 }, (_, i) => 'new ' + i);
+    const after = (parts: string[]) => ['first', ...parts, ...middle].join('\n');
+    const atLimit = compareScarpSnapshots(original, after([...insertions.slice(0, 11)]) + '\nlast current');
+    expect(atLimit.status).toBe('limited'); // 11 insertions plus the two-edit replacement.
+    const edge = compareScarpSnapshots(original, after([...insertions.slice(0, 10)]) + '\nlast current');
+    expect(edge).toMatchObject({ status: 'ready', addedLines: 11, removedLines: 1, hunkCount: 2 });
+  });
+
   it('uses bounded matrix cost instead of freezing on completely different files', () => {
     const a = Array.from({ length: Math.sqrt(MAX_DIFF_DYNAMIC_CELLS) + 2 },
       (_, i) => 'old ' + i).join('\n');
