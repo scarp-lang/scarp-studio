@@ -1,4 +1,4 @@
-import { isDirty, isScarpPath, sameFilePath, type StudioDocument } from './documents';
+import { decodeDiskSourceText, isDirty, isScarpPath, sameFilePath, sourceTextForDisk, type StudioDocument } from './documents';
 import { searchOpenFiles, type OpenFileSearchHit, type SearchOptions } from './openFileSearch';
 import { utf8ByteLength } from './utf8Text';
 import { projectSourceBuffersChanged } from './projectSourceState';
@@ -40,6 +40,8 @@ export interface ProjectSearchHit {
   path: string;
   name: string;
   fromOpenTab: boolean;
+  /** Encoding identity for the searched snapshot; editor text never contains the BOM. */
+  utf8Bom: boolean;
   match: OpenFileSearchHit;
 }
 
@@ -151,7 +153,12 @@ export async function searchListedProjectSources(
   let truncated = skipped > 0;
   let totalBytes = 0;
   const snapshots: StudioDocument[] = [];
-  const mapping = new Map<string, { path: string; name: string; fromOpenTab: boolean }>();
+  const mapping = new Map<string, {
+    path: string;
+    name: string;
+    fromOpenTab: boolean;
+    utf8Bom: boolean;
+  }>();
 
   for (let index = 0; index < selected.length; index++) {
     if (!isCurrent()) return null;
@@ -169,11 +176,19 @@ export async function searchListedProjectSources(
     const open = openDocuments.find((item) =>
       item.path !== null && sameFilePath(item.path, source.path));
     let content: string;
+    let utf8Bom = false;
+    let budgetContent: string;
     if (open) {
       content = open.content;
+      utf8Bom = open.utf8Bom === true;
+      budgetContent = sourceTextForDisk(open, open.content);
     } else {
       try {
-        content = await readSource(source.path, readLimit);
+        const diskContent = await readSource(source.path, readLimit);
+        const decoded = decodeDiskSourceText(diskContent);
+        content = decoded.text;
+        utf8Bom = decoded.utf8Bom;
+        budgetContent = diskContent;
       } catch {
         if (!isCurrent()) return null;
         skipped++;
@@ -182,10 +197,11 @@ export async function searchListedProjectSources(
       }
     }
     if (!isCurrent()) return null;
-    // Independently enforce both UTF-8 byte budgets for open buffers and
-    // even an incorrect native read adapter, without allocating encoded data.
-    const sourceBytes = content.length <= readLimit
-      ? utf8ByteLength(content) : readLimit + 1;
+    // Independently enforce both UTF-8 byte budgets against the serialized
+    // source representation. A BOM still consumes three UTF-8 bytes even
+    // though it is not part of Monaco's editable text.
+    const sourceBytes = budgetContent.length <= readLimit
+      ? utf8ByteLength(budgetContent) : readLimit + 1;
     if (sourceBytes > readLimit) {
       // A later, smaller source may still fit within remaining capacity.
       skipped++;
@@ -199,11 +215,13 @@ export async function searchListedProjectSources(
       path: source.path,
       content,
       savedContent: content,
+      utf8Bom: utf8Bom || undefined,
       revision: 0,
     };
     snapshots.push(document);
     mapping.set(document.id, {
-      path: source.path, name: source.name, fromOpenTab: open !== undefined,
+      path: source.path, name: source.name,
+      fromOpenTab: open !== undefined, utf8Bom,
     });
   }
   if (!isCurrent()) return null;

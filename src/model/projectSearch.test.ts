@@ -184,6 +184,21 @@ describe('bounded read-only selected-project search', () => {
     expect(result?.truncated).toBe(false);
   });
 
+  it('searches BOM-bearing disk sources in Monaco editor coordinates', async () => {
+    const raw = '\uFEFFfirst\r\n🙂 needle';
+    const read = vi.fn(async () => raw);
+    const result = await searchListedProjectSources(
+      [file('src/bom.srp')], [], 'needle', options, read,
+    );
+    expect(result?.hits).toHaveLength(1);
+    const hit = result!.hits[0];
+    expect(hit.utf8Bom).toBe(true);
+    expect(hit.fromOpenTab).toBe(false);
+    expect(hit.match.sourceContent).toBe('first\r\n🙂 needle');
+    expect([hit.match.line, hit.match.column]).toEqual([2, 4]);
+    expect(hit.match.offset).toBe('first\r\n🙂 '.length);
+  });
+
   it('reports inaccessible or oversized files and continues searching others', async () => {
     const read = vi.fn(async (path: string) => {
       if (path.endsWith('missing.srp')) throw new Error('scope denied');
