@@ -15,7 +15,7 @@ import { readScarpSource } from './services/sourceRead';
 import { chooseSourceFolder, readFolderSource, scanSourceFolder, type ScarpProjectRoot } from './services/folders';
 import { disambiguateDocumentNames } from './model/documentLabels';
 import { saveChangesWorkspaceListing } from './model/workspaceSaveRefresh';
-import { preferredProjectDirectory, retainedProjectDirectory, projectPathForTarget, projectTargetForListedSource } from './model/projectTargets';
+import { preferredProjectDirectory, retainedProjectDirectory, projectPathForTarget, projectTargetForListedSource, listedSourcesForProjectSearch } from './model/projectTargets';
 import { buildQuickOpenEntries, type QuickOpenEntry } from './model/projectQuickOpen';
 import { isCurrentListedSourceRead, resolveListedProjectOpen } from './model/listedProjectOpen';
 import {
@@ -43,6 +43,8 @@ import { verifiedProblemMarker } from './model/problemMarkers';
 import { collectProblems, currentDiagnosticTarget, sameDiagnosticTarget, type StudioProblem, type ProblemTarget } from './model/problems';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { ProjectExplorer } from './components/ProjectExplorer';
+import { OpenEditorManager } from './components/OpenEditorManager';
+import { resolveBulkClose, type TabSelection } from './model/openEditorManagement';
 import { SourceInsightsPanel, type InsightNavigation } from './components/SourceInsightsPanel';
 import { WorkingChangesPanel } from './components/WorkingChangesPanel';
 import { SourceImportsPanel } from './components/SourceImportsPanel';
@@ -120,7 +122,7 @@ const studioCommands: readonly NavigationEntry[] = [
   { id: 'compare-disk', label: 'Compare Current Scarp File with Disk', detail: 'Read-only preview before Reload or Save As' },
   { id: 'close', label: 'Close Current Tab', detail: 'Ctrl+W' },
   { id: 'find-open-files', label: 'Find in Open Scarp Files', detail: 'Ctrl+Shift+F' },
-  { id: 'find-project', label: 'Find in Selected Scarp Project', detail: 'Read-only and bounded' },
+  { id: 'find-project', label: 'Find in Scarp Workspace or Selected Project', detail: 'Read-only and bounded' },
   { id: 'replace-open-files', label: 'Find and Replace in Open Scarp Files', detail: 'Preview and confirm; editor buffers only' },
   { id: 'undo-replace-open-files', label: 'Undo Last Replace All in Open Scarp Files', detail: 'Only if every buffer is unchanged' },
   { id: 'quick-open', label: 'Quick Open Tabs and Project Sources', detail: 'Ctrl+P' },
@@ -204,6 +206,8 @@ export default function App() {
   const [projectSearchResult, setProjectSearchResult] = useState<{
     selection: { path: string; files: FolderEntry[] };
     query: string;
+    label: string;
+    incompleteListing: boolean;
     result: ProjectSearchResult;
   } | null>(null);
   function invalidateProjectSearch(): void {
@@ -1758,6 +1762,7 @@ export default function App() {
         nativeDialogGate.current.isActive) return;
     if (directory && !projectRoots.some(root => root.directory === directory)) return;
     if (directory === projectDirectoryRef.current) return;
+    invalidateProjectSearch();
     setProjectDirectory(directory);
     projectResultEpoch.current++;
     setProjectTestResult(null);
@@ -1886,7 +1891,7 @@ export default function App() {
     editorInstance.focus();
   }
 
-  async function searchSelectedProject(): Promise<void> {
+  async function searchWorkspaceOrProject(scope: 'workspace' | 'project'): Promise<void> {
     const selection = selectedFolderRef.current;
     if (!isTauri() || !selection) {
       setError('Choose a Scarp project folder in the desktop app before searching.');
@@ -1902,6 +1907,15 @@ export default function App() {
       setError('Finish the current file or compiler operation before project search.');
       return;
     }
+    const sources = scope === 'project'
+      ? listedSourcesForProjectSearch(selection.files, selection.projectRoots, projectDirectory)
+      : selection.files;
+    if (!sources) {
+      setError('Select a project with a discovered Scarp manifest before searching it.');
+      return;
+    }
+    const label = scope === 'workspace' ? 'Workspace' : projectDirectory || 'Root project';
+    const incompleteListing = folderListingLimited || unavailableProjectFolders.length > 0;
     const snapshot = liveEditor.current;
     const ticket = ++projectSearchEpoch.current;
     const current = () => ticket === projectSearchEpoch.current &&
@@ -1914,7 +1928,7 @@ export default function App() {
     setError(null);
     try {
       const result = await searchListedProjectSources(
-        selection.files, snapshot.documents, searchQuery, options,
+        sources, snapshot.documents, searchQuery, options,
         (path, maxBytes) => readScarpSource(path, maxBytes), current,
       );
       if (!result || !current()) return;
@@ -1922,10 +1936,10 @@ export default function App() {
         setError('Could not search the project: ' + result.error);
         return;
       }
-      setProjectSearchResult({ selection, query: searchQuery, result });
-      setNotice('Project search: ' + result.hits.length + ' match(es) in ' +
+      setProjectSearchResult({ selection, query: searchQuery, label, incompleteListing, result });
+      setNotice(label + ' search: ' + result.hits.length + ' match(es) in ' +
         result.searchedFiles + ' fully scanned source(s)' +
-        (result.truncated ? ' (incomplete)' : ''));
+        (result.truncated || incompleteListing ? ' (incomplete)' : ''));
     } catch (caught) {
       if (current()) setError('Project search failed: ' + toMessage(caught));
     } finally {
@@ -2124,6 +2138,40 @@ export default function App() {
     } else {
       dispatch({ type: 'activate', id: document.id });
     }
+  }
+
+  function closeSelectedCleanTabs(selections: readonly TabSelection[]): boolean {
+    // Share the live native-operation guards; never interfere with pending
+    // writes, compiler reads, picker operations or discard confirmations.
+    if (saveInProgress.current || filePickerInProgress.current ||
+        commandInProgress.current || selectionInProgress.current ||
+        nativeDialogGate.current.isActive) {
+      setError('Finish the current operation before closing selected tabs.');
+      return false;
+    }
+    const before = liveEditor.current;
+    const snapshots = resolveBulkClose(selections, before.documents);
+    if (!snapshots) {
+      setError('The selected tabs changed. Review your selection and try again.');
+      return false;
+    }
+    dispatch({ type: 'close-clean-tabs', snapshots });
+    if (liveEditor.current === before) {
+      setError('The selected tabs could not be closed safely.');
+      return false;
+    }
+    setError(null);
+    setNotice('Closed ' + snapshots.length + ' saved tab(s). No source files changed.');
+    return true;
+  }
+
+  function activateManagedTab(snapshot: StudioDocument): void {
+    const current = liveEditor.current.documents.find(document => document.id === snapshot.id);
+    if (!current || !isUnchangedSnapshot(current, snapshot)) {
+      setError('This editor tab changed. Choose its current entry again.');
+      return;
+    }
+    dispatch({ type: 'activate', id: current.id });
   }
 
   async function closeFile(id: string): Promise<void> {
@@ -2507,6 +2555,9 @@ export default function App() {
             ))}
             {!documents.length && <p className="sidebar-note">No files open.</p>}
           </section>
+          <OpenEditorManager documents={documents} activeId={activeId}
+            busy={busy || compilerBusy || compilerSelecting || compilerScanning}
+            onActivate={activateManagedTab} onClose={closeSelectedCleanTabs} />
           <section className="sidebar-section" aria-label="Scarp declaration outline">
             <div className="sidebar-heading">DECLARATION OUTLINE</div>
             <button type="button" className="file-row" disabled={!active}
@@ -2637,11 +2688,17 @@ export default function App() {
                   />
                   Whole word
                 </label>
-                <button type="button" onClick={() => void searchSelectedProject()}
+                <button type="button" onClick={() => void searchWorkspaceOrProject('workspace')}
                   disabled={!isTauri() || !folderPath || !searchQuery || busy ||
                     compilerBusy || compilerSelecting || compilerScanning}
-                  title="Explicit read-only search of up to 24 already-listed project sources">
-                  Search Project
+                  title="Read-only search of up to 24 already-listed workspace sources">
+                  Search Workspace
+                </button>
+                <button type="button" onClick={() => void searchWorkspaceOrProject('project')}
+                  disabled={!isTauri() || !selectedProjectHasManifest || !searchQuery || busy ||
+                    compilerBusy || compilerSelecting || compilerScanning}
+                  title="Search sources owned by the selected manifest, excluding discovered nested projects">
+                  Search Selected Project
                 </button>
                 <button type="button" onClick={() => {
                   invalidateProjectSearch();
@@ -2725,16 +2782,19 @@ export default function App() {
               )}
               {projectSearchResult && projectSearchResult.query === searchQuery &&
                 projectSearchResult.selection === selectedFolderRef.current && (
-                <section className="project-search-results" aria-label="Read-only selected project search">
+                <section className="project-search-results" aria-label="Read-only Scarp search results">
                   <div className="search-status" role="status">
-                    Project (read-only): {projectSearchResult.result.hits.length} match(es) ·
+                    {projectSearchResult.label} (read-only): {projectSearchResult.result.hits.length} match(es) ·
                     {' '}{projectSearchResult.result.searchedFiles} / {projectSearchResult.result.totalListedFiles} listed .srp files fully searched
                     {projectSearchResult.result.truncated && (
                       <strong> · Incomplete ({projectSearchResult.result.skippedFiles} not fully searched).</strong>
                     )}
+                    {projectSearchResult.incompleteListing && (
+                      <strong> · Explorer coverage is incomplete; unlisted sources were not searched.</strong>
+                    )}
                     {' '}No files changed.
                   </div>
-                  <div className="search-results" role="list" aria-label="Matches in selected Scarp project">
+                  <div className="search-results" role="list" aria-label="Matches in the searched Scarp sources">
                     {projectSearchResult.result.hits.map((hit) => (
                       <div role="listitem"
                         key={hit.path + ':' + hit.match.offset + ':' + hit.match.sourceRevision}>
@@ -2750,7 +2810,7 @@ export default function App() {
                       </div>
                     ))}
                     {!projectSearchResult.result.hits.length && (
-                      <p className="sidebar-note">No matches among the searched project sources.</p>
+                      <p className="sidebar-note">No matches among the searched sources.</p>
                     )}
                   </div>
                 </section>
