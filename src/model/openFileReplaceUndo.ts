@@ -18,14 +18,15 @@ export function createOpenFileReplaceUndo(
 ): OpenFileReplaceUndo | null {
   if (before.length !== after.length) return null;
   // Only a pure in-memory content change is reversible by this feature.
-  // Never silently restore a path or savedContent changed by a Save/Reload.
+  // Never silently restore a path, savedContent or disk-encoding metadata changed by a Save/Reload.
   if (!before.every((document, index) => {
     const current = after[index];
     return current !== undefined &&
       current.id === document.id &&
       current.path === document.path &&
       current.name === document.name &&
-      current.savedContent === document.savedContent;
+      current.savedContent === document.savedContent &&
+      Boolean(current.utf8Bom) === Boolean(document.utf8Bom);
   })) return null;
   const changes: BufferReplacement[] = before.flatMap((document, index) =>
     document.content === after[index].content

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createUntitled, isDirty, isScarpPath, markSaved, openedDocument, sameFilePath, updateContent } from './documents';
+import { createUntitled, isDirty, isScarpPath, markSaved, openedDocument, sameFilePath, sourceTextForDisk, updateContent } from './documents';
 
 describe('Scarp-only file state', () => {
   it('increments only genuine edits even if a user returns to the original text', () => {
@@ -169,6 +169,26 @@ describe('Scarp-only file state', () => {
     expect(reopened2.id).not.toBe(reopened1.id);
     expect(reopened2.documents.map((document) => document.path))
       .toEqual(['/project/B.srp', '/project/C.srp', '/project/A.srp']);
+  });
+
+
+  it('keeps a leading UTF-8 BOM as disk metadata outside editable text', () => {
+    const raw = '\uFEFFprint("नमस्ते");\r\n';
+    const document = openedDocument([], 'C:/project/bom.srp', raw).documents[0];
+    expect(document.content).toBe('print("नमस्ते");\r\n');
+    expect(document.savedContent).toBe(document.content);
+    expect(document.utf8Bom).toBe(true);
+    expect(sourceTextForDisk(document, document.content)).toBe(raw);
+
+    const edited = updateContent([document], document.id, 'print("edited");\r\n')[0];
+    const saved = markSaved([edited], edited.id, edited.path!, edited.content)[0];
+    expect(saved.utf8Bom).toBe(true);
+    expect(sourceTextForDisk(saved, saved.savedContent))
+      .toBe('\uFEFFprint("edited");\r\n');
+
+    const plain = openedDocument([], 'C:/project/plain.srp', 'print("plain");').documents[0];
+    expect(plain.utf8Bom).toBeUndefined();
+    expect(sourceTextForDisk(plain, plain.content)).toBe(plain.content);
   });
 
 });

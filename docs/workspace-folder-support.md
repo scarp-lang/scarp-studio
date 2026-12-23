@@ -20,6 +20,7 @@ Choose the **Scarp-Practice** parent folder once. Explorer headings include nest
 - Hidden, dependency/build and unsafe traversal directory entries are skipped.
 - At most **64 directories** (including selected root), **5 nested levels**, and **200 listed Scarp sources**, with the prior **4096-entry** ordinary inspection budget per directory. Native readDir materializes its immediate directory before these frontend limits apply.
 - Unreadable nested folders are reported; accessible siblings remain visible.
+- Failed native directory path joins consume the same bounded directory slots as successful joins. Unrepresentable relative names and individual source path join failures are omitted with the partial-listing warning rather than discarding accessible siblings.
 - Existing editor snapshot guards, 4 MiB source limits, external-modification protection, Save As checks and post-write read-back stay intact.
 - Scarp **project** compiler actions use the explicitly chosen manifest-bearing **Project target** (which can be a nested folder). To run a standalone nested practice file, open that .srp source in the editor.
 
@@ -161,11 +162,13 @@ edits, saves or discards anything. The source previews are escaped and
 capped at 240 UTF-16 units per line.
 
 The diff engine compares original CR/LF/CRLF line endings as part of line
-identity. It trims common prefix/suffix lines and uses an exact LCS only
-within a fixed 400,000-cell work budget; 512 Ki UTF-16 source units and
-2,400 lines per snapshot are additional limits. Very large or complex
-diffs explicitly show **preview unavailable**, rather than inaccurate
-change counts. Up to 32 hunks and 400 preview lines are returned, with
+identity. It trims common prefix/suffix lines and uses an exact LCS within
+a 400,000-cell matrix budget. For larger matrices, it can still show changes
+if an exact script needs at most 12 insertions and deletions in total,
+including two edits for a replaced line. The fallback is exact and remains
+bounded even when edits are far apart. Snapshots still have limits of 512 Ki
+UTF-16 source units and 2,400 lines. Oversized or more complex diffs display
+**preview unavailable**, rather than inaccurate change counts. Up to 32 hunks and 400 preview lines are returned, with
 eight visible groups initially. Other editor safety checks for Save,
 Save As, external-disk conflict and Auto Save remain independent.
 

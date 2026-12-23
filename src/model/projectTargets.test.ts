@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { preferredProjectDirectory, retainedProjectDirectory, projectTargetForListedSource } from './projectTargets';
+import { preferredProjectDirectory, projectPathForTarget, retainedProjectDirectory, projectTargetForListedSource } from './projectTargets';
 
 const root = { directory: '', path: 'C:/Scarp-Practice' };
 const tuples = { directory: 'basic_tuple', path: 'C:/Scarp-Practice/basic_tuple' };
@@ -90,5 +90,27 @@ describe('explicit project targeting from an active listed source', () => {
       [{ name: 'basic_tuple/../main.srp', path: 'C:/Scarp-Practice/basic_tuple/main.srp' }],
       [tuples],
     )).toBeNull();
+  });
+});
+
+
+describe('explicit project target paths', () => {
+  const workspace = 'C:/Scarp-Practice';
+  const roots = [
+    { directory: 'loops', path: 'C:/Scarp-Practice/loops' },
+    { directory: 'names/अंक', path: 'C:/Scarp-Practice/names/अंक' },
+  ];
+
+  it('keeps the nested path distinct from the root and similarly named targets', () => {
+    expect(projectPathForTarget(workspace, roots, 'loops')).toBe(roots[0].path);
+    expect(projectPathForTarget(workspace, roots, 'names/अंक')).toBe(roots[1].path);
+    expect(projectPathForTarget(workspace, roots, '')).toBe(workspace);
+    expect(projectPathForTarget(workspace, roots, 'loops-old')).toBeNull();
+  });
+
+  it('does not revive an obsolete nested target or invent a workspace', () => {
+    expect(projectPathForTarget(workspace, [roots[1]], 'loops')).toBeNull();
+    expect(projectPathForTarget(null, roots, 'loops')).toBeNull();
+    expect(projectPathForTarget(null, roots, '')).toBeNull();
   });
 });

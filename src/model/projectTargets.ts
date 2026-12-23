@@ -33,6 +33,19 @@ export function retainedProjectDirectory(
   return preferredProjectDirectory(roots);
 }
 
+/** Share the exact selected project path between rendered controls and the
+ * synchronous mutation observer. A removed nested target never falls back to
+ * the entire workspace; only the explicit empty root selection does.
+ */
+export function projectPathForTarget(
+  workspacePath: string | null, roots: readonly ScannedManifestRoot[], directory: string,
+): string | null {
+  if (workspacePath === null) return null;
+  return directory === ''
+    ? workspacePath
+    : roots.find(root => root.directory === directory)?.path ?? null;
+}
+
 export interface ListedWorkspaceSource {
   name: string;
   path: string;
