@@ -2,6 +2,7 @@ import {
   createUntitled, decodeDiskSourceText, isDirty, markSaved, openedDocument, updateContent,
   type StudioDocument,
 } from './documents';
+import { validateRecoveryDrafts, type RecoveryDraft } from './draftRecovery';
 import { canBulkClose, MAX_MANAGED_TABS } from './openEditorManagement';
 
 export interface EditorState {
@@ -36,6 +37,7 @@ export function canApplyReplacementSnapshots(
 
 export type EditorAction =
   | { type: 'new' }
+  | { type: 'restore-drafts'; drafts: readonly RecoveryDraft[] }
   | { type: 'open'; path: string; content: string }
   | { type: 'edit'; id: string; content: string }
   | { type: 'saved'; id: string; path: string; savedContent: string }
@@ -63,7 +65,8 @@ export function isUnchangedSnapshot(
     current.content === snapshot.content &&
     current.savedContent === snapshot.savedContent &&
     Boolean(current.utf8Bom) === Boolean(snapshot.utf8Bom) &&
-    current.revision === snapshot.revision;
+    current.revision === snapshot.revision &&
+    current.recoveredDraft === snapshot.recoveredDraft;
 }
 
 /** Validate *every* open buffer, not just those with search hits.
@@ -119,6 +122,29 @@ function reduceEditorState(state: EditorState, action: EditorAction): EditorStat
         documents: [...state.documents, created],
         activeId: created.id,
         nextUntitled: state.nextUntitled + 1,
+      };
+    }
+    case 'restore-drafts': {
+      const validated = validateRecoveryDrafts(action.drafts);
+      if (!validated.ok) return state;
+      const restored: StudioDocument[] = validated.value.map((draft, index) => {
+        const sequence = state.nextUntitled + index;
+        return {
+          id: 'untitled-' + sequence,
+          name: 'Recovered-' + sequence + '-' + draft.name,
+          path: null,
+          content: draft.content,
+          savedContent: '',
+          recoveredDraft: draft.name,
+          ...(draft.utf8Bom ? { utf8Bom: true } : {}),
+          revision: state.sessionRevision + 1,
+        };
+      });
+      return {
+        ...state,
+        documents: [...state.documents, ...restored],
+        activeId: restored[0].id,
+        nextUntitled: state.nextUntitled + restored.length,
       };
     }
     case 'open': {
