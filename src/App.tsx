@@ -5,7 +5,8 @@ import { ask, open } from '@tauri-apps/plugin-dialog';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
-  fileName, isDirty, sameFilePath, type StudioDocument,
+  decodeDiskSourceText, fileName, isDirty, sameFilePath, sourceTextForDisk,
+  type StudioDocument,
 } from './model/documents';
 import { canApplyReplacementSnapshots, currentActiveDocument, editorReducer, initialEditorState, isUnchangedSnapshot, sameOpenDocumentSnapshots, hasUnchangedEditorSession, type EditorAction } from './model/editorState';
 import { pickSourcePath, saveAllModifiedSources, writeSourceFile } from './services/files';
@@ -14,7 +15,7 @@ import { readScarpSource } from './services/sourceRead';
 import { chooseSourceFolder, readFolderSource, scanSourceFolder, type ScarpProjectRoot } from './services/folders';
 import { disambiguateDocumentNames } from './model/documentLabels';
 import { saveChangesWorkspaceListing } from './model/workspaceSaveRefresh';
-import { preferredProjectDirectory, retainedProjectDirectory, projectTargetForListedSource, listedSourcesForProjectSearch } from './model/projectTargets';
+import { preferredProjectDirectory, retainedProjectDirectory, projectPathForTarget, projectTargetForListedSource, listedSourcesForProjectSearch } from './model/projectTargets';
 import { buildQuickOpenEntries, type QuickOpenEntry } from './model/projectQuickOpen';
 import { isCurrentListedSourceRead, resolveListedProjectOpen } from './model/listedProjectOpen';
 import {
@@ -33,7 +34,7 @@ import { NativeDialogGate } from './model/dialogGate';
 import { getScarpStarterTemplate, scarpStarterTemplates } from './model/starterTemplates';
 import { runnableSource, compilerActionBlock, compilerActionHint } from './model/compilerReadiness';
 import {
-  MAX_INPUT_BYTES, programInputBytes, programInputValidationError, validateProgramInput,
+  MAX_INPUT_BYTES, MAX_INPUT_LINES, inspectProgramInput, validateProgramInput,
 } from './model/programInput';
 import { exitBlockReason, sameExitEditorState } from './model/exitGuards';
 import { detectScarp, executeScarp, openCompilerDownloads, probeScarp, stopScarp, type ScarpMode } from './services/compiler';
@@ -97,6 +98,7 @@ import { nextOutputPanelMode, revealOutputPanel, type OutputPanelMode } from './
 import { DEFAULT_WORKSPACE_LAYOUT, parseWorkspaceLayout, clampLayoutSize, EXPLORER_MIN, EXPLORER_MAX, OUTPUT_MIN, OUTPUT_MAX, type LayoutDimension } from './model/workspaceLayout';
 import { WorkspaceSplitter } from './components/WorkspaceSplitter';
 import { effectiveWorkspaceVisibility } from './model/workspaceFocus';
+import { isToggleScarpLineCommentShortcut, runToggleScarpLineComment } from './model/editorCommands';
 
 type Theme = 'dark' | 'light';
 type FolderEntry = { name: string; path: string };
@@ -121,6 +123,7 @@ const studioCommands: readonly NavigationEntry[] = [
   { id: 'quick-open', label: 'Quick Open Tabs and Project Sources', detail: 'Ctrl+P' },
   { id: 'go-to-line', label: 'Go to Line and Column', detail: 'Ctrl+G' },
   { id: 'go-to-symbol', label: 'Go to Scarp Declaration in Current File', detail: 'Ctrl+Shift+O' },
+  { id: 'toggle-line-comment', label: 'Toggle Scarp Line Comment', detail: 'Ctrl+/' },
   { id: 'next-tab', label: 'Next Open Tab', detail: 'Ctrl+Tab' },
   { id: 'previous-tab', label: 'Previous Open Tab', detail: 'Ctrl+Shift+Tab' },
   { id: 'theme', label: 'Toggle Dark / Light Theme', detail: 'Appearance' },
@@ -191,15 +194,22 @@ export default function App() {
     const before = liveEditor.current;
     const next = editorReducer(before, action);
     if (next === before) return;
-    const project = selectedFolderRef.current?.path ?? null;
+    const listing = selectedFolderRef.current;
+    const workspace = listing?.path ?? null;
     // Clicking a project-search hit opens/activates a source. Preserve the
     // result list through navigation, but immediately retire it after a
     // selected-project source edit/save/close (including ABA generations).
     // An in-flight search separately checks sessionRevision after each read.
-    if (editorChangeInvalidatesProjectSearch(before.documents, next.documents, project)) {
+    if (editorChangeInvalidatesProjectSearch(before.documents, next.documents, workspace)) {
       invalidateProjectSearch();
     }
     setDiskReview(null);
+    // Explorer search covers the whole workspace, but compiler results belong
+    // to the chosen manifest directory. Read the live target, not the render
+    // in which an async Save/Reload/Replace operation happened to start.
+    const project = listing && projectPathForTarget(
+      listing.path, listing.projectRoots, projectDirectoryRef.current,
+    );
     if (project && projectSourceBuffersChanged(before.documents, next.documents, project)) {
       projectResultEpoch.current++;
       setProjectTestResult(null);
@@ -225,7 +235,12 @@ export default function App() {
   const [folderEntries, setFolderEntries] = useState<FolderEntry[]>([]);
   const [folderDirectories, setFolderDirectories] = useState<string[]>([]);
   const [projectRoots, setProjectRoots] = useState<ScarpProjectRoot[]>([]);
-  const [projectDirectory, setProjectDirectory] = useState('');
+  const [projectDirectory, setProjectDirectoryState] = useState('');
+  const projectDirectoryRef = useRef(projectDirectory);
+  function setProjectDirectory(directory: string): void {
+    projectDirectoryRef.current = directory;
+    setProjectDirectoryState(directory);
+  }
   // Preserve exact folder-listing identity across asynchronous source reads.
   const selectedFolderRef = useRef<{ path: string; files: FolderEntry[]; projectRoots: ScarpProjectRoot[] } | null>(null);
   const [folderListingLimited, setFolderListingLimited] = useState(false);
@@ -330,9 +345,8 @@ export default function App() {
   const bookmarkSequence = useRef(0);
   const pendingInsightJump = useRef<InsightNavigation | null>(null);
   const documentLabels = useMemo(() => disambiguateDocumentNames(documents), [documents]);
-  const stdinValidationError = useMemo(
-    () => programInputValidationError(stdinText), [stdinText],
-  );
+  const stdinInspection = useMemo(() => inspectProgramInput(stdinText), [stdinText]);
+  const stdinValidationError = stdinInspection.error;
   const actionState = {
     native: isTauri(), busy: busy || compilerBusy || compilerSelecting || compilerScanning,
     source: active, inputError: stdinValidationError,
@@ -396,9 +410,7 @@ export default function App() {
   // The workspace is a browsing root. Project operations deliberately use
   // a chosen manifest directory, which may be nested several levels down.
   // The empty target preserves the old workspace-root behavior.
-  const selectedProjectPath = projectDirectory
-    ? projectRoots.find(root => root.directory === projectDirectory)?.path ?? null
-    : folderPath;
+  const selectedProjectPath = projectPathForTarget(folderPath, projectRoots, projectDirectory);
   const selectedProjectHasManifest = projectRoots.some(root =>
     root.directory === projectDirectory &&
     selectedProjectPath !== null && sameFilePath(root.path, selectedProjectPath));
@@ -620,6 +632,30 @@ export default function App() {
     setNotice('Jumped to line ' + position.line + ', column ' + position.column);
   }
 
+  async function toggleLineComment(): Promise<void> {
+    const current = currentActiveDocument(liveEditor.current);
+    const editor = mountedEditor.current;
+    if (!current || !editor || mountedEditorDocumentId.current !== current.id) {
+      setError('Open an active Scarp source before toggling line comments.');
+      return;
+    }
+    try {
+      const result = await runToggleScarpLineComment(editor, current.content);
+      if (result === 'stale-source') {
+        setError('The Scarp editor is still synchronizing this source. Try Comment again.');
+        return;
+      }
+      if (result === 'unavailable') {
+        setError('The Scarp line-comment editor action is unavailable.');
+        return;
+      }
+      setError(null);
+      setNotice('Toggled Scarp line comment.');
+    } catch (caught) {
+      setError('Could not toggle Scarp line comment: ' + toMessage(caught));
+    }
+  }
+
   function executePaletteEntry(entry: NavigationEntry): void {
     const mode = paletteMode;
     hidePalette(false);
@@ -677,6 +713,7 @@ export default function App() {
       case 'quick-open': showPalette('files'); break;
       case 'go-to-line': showPalette('line'); break;
       case 'go-to-symbol': showPalette('symbols'); break;
+      case 'toggle-line-comment': void toggleLineComment(); break;
       case 'next-tab': cycleTab(1); break;
       case 'previous-tab': cycleTab(-1); break;
       case 'theme': setTheme((current) => current === 'dark' ? 'light' : 'dark'); break;
@@ -949,7 +986,7 @@ export default function App() {
       invalidateProjectSearch();
       selectedFolderRef.current = { path: result.path, files: result.files, projectRoots: result.projectRoots };
       setProjectRoots(result.projectRoots);
-      setProjectDirectory(current => retainedProjectDirectory(current, result.projectRoots));
+      setProjectDirectory(retainedProjectDirectory(projectDirectoryRef.current, result.projectRoots));
       setFolderEntries(result.files);
       setFolderDirectories(result.directories);
       setFolderListingLimited(result.truncated);
@@ -1081,7 +1118,7 @@ export default function App() {
       setFolderEntries(result.files);
       setFolderDirectories(result.directories);
       setProjectRoots(result.projectRoots);
-      setProjectDirectory(current => retainedProjectDirectory(current, result.projectRoots));
+      setProjectDirectory(retainedProjectDirectory(projectDirectoryRef.current, result.projectRoots));
       setFolderListingLimited(result.truncated);
       setUnavailableProjectFolders(result.unavailableFolders);
       return true;
@@ -1417,7 +1454,10 @@ export default function App() {
         (item) => item.id === liveEditor.current.activeId,
       ) ?? null;
       source = runnableSource(selected);
-      expectedContent = selected!.savedContent;
+      // Native Run/Verify compares the exact saved disk snapshot before and
+      // after execution. Editor text excludes BOM metadata, so serialize it
+      // back here rather than falsely reporting a BOM-bearing source stale.
+      expectedContent = sourceTextForDisk(selected!, selected!.savedContent);
       const captured = captureVerifiedSource(selected);
       if (!captured) throw new Error('Save the Scarp source before Run or Verify.');
       verifiedSnapshot = captured;
@@ -1589,7 +1629,7 @@ export default function App() {
         filePickerInProgress.current || selectionInProgress.current ||
         nativeDialogGate.current.isActive) return;
     if (directory && !projectRoots.some(root => root.directory === directory)) return;
-    if (directory === projectDirectory) return;
+    if (directory === projectDirectoryRef.current) return;
     invalidateProjectSearch();
     setProjectDirectory(directory);
     projectResultEpoch.current++;
@@ -1795,7 +1835,8 @@ export default function App() {
       if (!live || (hit.fromOpenTab
         ? !isCurrentSearchHit(live, hit.match)
         : live.content !== hit.match.sourceContent ||
-          live.savedContent !== hit.match.sourceContent)) {
+          live.savedContent !== hit.match.sourceContent ||
+          Boolean(live.utf8Bom) !== hit.utf8Bom)) {
         setError('This project search result is stale. Search again before navigating.');
         return;
       }
@@ -1828,7 +1869,8 @@ export default function App() {
         setError('The project or editor changed while opening this search hit. Search again.');
         return;
       }
-      if (content !== hit.match.sourceContent) {
+      const decoded = decodeDiskSourceText(content);
+      if (decoded.text !== hit.match.sourceContent || decoded.utf8Bom !== hit.utf8Bom) {
         setError('This Scarp source changed on disk after the search. Search again.');
         return;
       }
@@ -2069,6 +2111,12 @@ export default function App() {
         return;
       }
       if (paletteMode !== null) return;
+      if (isToggleScarpLineCommentShortcut(event) &&
+          mountedEditor.current?.hasTextFocus()) {
+        event.preventDefault();
+        void toggleLineComment();
+        return;
+      }
       if (key === 'm' && event.shiftKey) {
         event.preventDefault();
         showProblems();
@@ -2136,6 +2184,10 @@ export default function App() {
             aria-controls="open-file-search"
             title="Search all currently open Scarp buffers (Ctrl+Shift+F)"
           >Find in Open Files</button>
+          </div>
+          <div className="toolbar-group" role="group" aria-label="Editing">
+          <button type="button" onClick={() => void toggleLineComment()} disabled={!active}
+            aria-keyshortcuts="Control+/" title="Toggle Scarp line comment (Ctrl+/)">Comment</button>
           </div>
           <div className="toolbar-group" role="group" aria-label="Save and review">
           <button onClick={() => void saveFile()} disabled={!active || busy || compilerBusy || compilerSelecting} title="Save (Ctrl+S)">Save</button>
@@ -2912,8 +2964,9 @@ export default function App() {
                 placeholder="Optional UTF-8 input for read_line()"
               />
               <div id="scarp-stdin-help" className="compiler-meta">
-                {programInputBytes(stdinText)} / {MAX_INPUT_BYTES} UTF-8 bytes ·
-                Max 4096 bytes per line and 256 lines. Input is not saved;
+                {stdinInspection.bytes} / {MAX_INPUT_BYTES} UTF-8 bytes ·
+                {' '}{stdinInspection.lines} / {MAX_INPUT_LINES} supplied lines ·
+                Max 4096 bytes per line. Input is not saved;
                 avoid entering passwords or secrets.
                 {stdinValidationError && (
                   <div role="status"><strong>{stdinValidationError}</strong> — edit Program Input before Run.</div>

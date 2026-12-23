@@ -193,4 +193,13 @@ describe('project test result freshness', () => {
     expect(projectSourceBuffersChanged([project], [{ ...project, revision: 1 }],
       String.raw`\\.\C:\Work\Scarp`)).toBe(false);
   });
+
+  it('invalidates project results when disk BOM metadata changes', () => {
+    const folder = 'C:/Work/Scarp';
+    const source = tab('main.srp', 'C:/Work/Scarp/main.srp', false);
+    expect(projectSourceBuffersChanged(
+      [source], [{ ...source, utf8Bom: true }], folder,
+    )).toBe(true);
+  });
+
 });
