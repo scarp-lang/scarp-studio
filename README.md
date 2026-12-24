@@ -170,3 +170,5 @@ refreshes the selected Explorer once, so newly saved nested sources can appear.
 Normal saves do not rescan. A refresh failure does not cancel an already
 verified disk write, and a partial Save All failure still preserves the original
 error and any earlier successfully saved files.
+
+The [compiler prerelease admission checklist](docs/compiler-alpha8-admission.md) separates compiler compatibility, Windows Studio validation, and installer qualification.
