@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildExplorerGroups, filterExplorerGroups, explorerDirectoryLabel, explorerHeadingIndent, explorerSourceIndent } from './explorerView';
+import { buildExplorerGroups, expandExplorerSourceAncestors, filterExplorerGroups, findActiveExplorerSource, explorerDirectoryLabel, explorerHeadingIndent, explorerSourceIndent } from './explorerView';
 import { openedDocument, updateContent } from './documents';
 
 const file = (name: string) => ({ name, path: 'C:/project/' + name });
@@ -67,5 +67,27 @@ describe('manifest-root Explorer headings', () => {
   it('does not trust forged manifest names as folder headings', () => {
     const groups = buildExplorerGroups([], [], null, [], ['../outside', 'src/../escape']);
     expect(groups).toEqual([]);
+  });
+});
+
+describe('Reveal active listed file', () => {
+  it('uses exact bounded listing membership with existing platform path identity', () => {
+    const paths = ['Nested/src/deep/chosen.srp', 'Nested/src/deep/other.srp'].map(file);
+    const doc = openedDocument([], 'c:/PROJECT/Nested/src/deep/chosen.srp', 'print(1);');
+    const groups = buildExplorerGroups(paths, doc.documents, doc.id);
+    expect(findActiveExplorerSource(groups)?.path).toBe(paths[0].path);
+    expect(findActiveExplorerSource(buildExplorerGroups(paths, doc.documents, 'other-tab'))).toBeUndefined();
+    expect(findActiveExplorerSource(buildExplorerGroups(paths.slice(1), doc.documents, doc.id))).toBeUndefined();
+  });
+
+  it('reopens only the selected folder and exact ancestors without changing collapsed siblings', () => {
+    const before = new Set(['', 'Nested', 'Nested/src', 'Nested/src/deep', 'Nested/src/deeper', 'other']);
+    const after = expandExplorerSourceAncestors(before, 'Nested/src/deep');
+    expect([...after]).toEqual(['', 'Nested/src/deeper', 'other']);
+    expect(before.size).toBe(6);
+  });
+
+  it('reveals a root file without expanding unrelated directories', () => {
+    expect([...expandExplorerSourceAncestors(new Set(['', 'src', 'tests']), '')]).toEqual(['src', 'tests']);
   });
 });
