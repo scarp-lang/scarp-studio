@@ -5,8 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const descriptor = '.github/release-candidates/v0.0.2-alpha.1.json';
-const expectedVersion = '0.0.2-alpha.1';
+const descriptor = '.github/release-candidates/v0.0.2-beta.1.json';
+const expectedVersion = '0.0.2-beta.1';
 
 function readJson(root, path) {
   return JSON.parse(readFileSync(join(root, path), 'utf8'));
@@ -48,7 +48,7 @@ export function checkReleaseCandidate(root = defaultRoot) {
       candidate.publicationAuthorized !== false ||
       candidate.compilerCompatibilityVersion !== '0.0.6-alpha.20' ||
       candidate.compilerWindowsZipSha256 !== '68a5ee47f24e2e36dd7fb1fcc6257feaea291d801048f7866bff1a7e4994aca2') {
-    throw new Error('Invalid or publication-enabled alpha.1 release-candidate descriptor.');
+    throw new Error('Invalid or publication-enabled beta.1 release-candidate descriptor.');
   }
 
   // The first documented compiler hash must describe the candidate currently
@@ -82,7 +82,11 @@ export function checkReleaseCandidate(root = defaultRoot) {
     throw new Error('Expected ' + version +
       ' in all six version locations; mismatches:\n' + mismatches.join('\n'));
   }
-  return { version, tag: candidate.tag, compilerVersion: candidate.compilerCompatibilityVersion };
+  return {
+    version, tag: candidate.tag, compilerVersion: candidate.compilerCompatibilityVersion,
+    compilerWindowsZipSha256: candidate.compilerWindowsZipSha256,
+    windowsInstaller: 'Scarp Studio_' + version + '_x64-setup.exe',
+  };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
