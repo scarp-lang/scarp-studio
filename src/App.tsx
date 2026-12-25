@@ -43,6 +43,10 @@ import { verifiedProblemMarker } from './model/problemMarkers';
 import { collectProblems, currentDiagnosticTarget, sameDiagnosticTarget, type StudioProblem, type ProblemTarget } from './model/problems';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { ProjectExplorer } from './components/ProjectExplorer';
+import { ClosedWorkspaceSources } from './components/ClosedWorkspaceSources';
+import {
+  reconcileClosedWorkspaceSources, resolveClosedWorkspaceSource, type ClosedWorkspaceSource,
+} from './model/closedWorkspaceSources';
 import { OpenEditorManager } from './components/OpenEditorManager';
 import { resolveBulkClose, type TabSelection } from './model/openEditorManagement';
 import { WorkspaceCreatePanel } from './components/WorkspaceCreatePanel';
@@ -197,6 +201,8 @@ export default function App() {
   // Apply actions synchronously to the live state so native close requests and
   // file operations observe new edits before React renders the next frame.
   const liveEditor = useRef(editorState);
+  const [closedWorkspaceSources, setClosedWorkspaceSources] = useState<readonly ClosedWorkspaceSource[]>([]);
+  const closedWorkspaceRef = useRef(closedWorkspaceSources);
   const [draftRecovery] = useState(createDraftRecoveryJournal);
   const [recoveryView, setRecoveryView] = useState(() => draftRecovery.view());
   const lastRecoveryAttempt = useRef<readonly StudioDocument[] | null>(null);
@@ -223,6 +229,11 @@ export default function App() {
     const next = editorReducer(before, action);
     if (next === before) return;
     const listing = selectedFolderRef.current;
+    if (listing && (before.documents.length !== next.documents.length || action.type === 'saved')) {
+      publishClosedWorkspaceSources(reconcileClosedWorkspaceSources(
+        closedWorkspaceRef.current, before.documents, next.documents, listing.files, before.activeId,
+      ));
+    }
     const workspace = listing?.path ?? null;
     // Clicking a project-search hit opens/activates a source. Preserve the
     // result list through navigation, but immediately retire it after a
@@ -1078,6 +1089,7 @@ export default function App() {
       setProjectTestResult(null);
       invalidateProjectSearch();
       selectedFolderRef.current = { path: result.path, files: result.files, projectRoots: result.projectRoots };
+      publishClosedWorkspaceSources([]);
       setProjectRoots(result.projectRoots);
       setProjectDirectory(preferredProjectDirectory(result.projectRoots, result.manifestDiscoveryComplete));
       setFolderPath(result.path);
@@ -1123,6 +1135,7 @@ export default function App() {
       setProjectTestResult(null);
       invalidateProjectSearch();
       selectedFolderRef.current = { path: result.path, files: result.files, projectRoots: result.projectRoots };
+      pruneClosedWorkspaceSources(result.files);
       setProjectRoots(result.projectRoots);
       setProjectDirectory(retainedProjectDirectory(projectDirectoryRef.current, result.projectRoots));
       setFolderEntries(result.files);
@@ -1171,6 +1184,32 @@ export default function App() {
       filePickerInProgress.current = false;
       setBusy(false);
     }
+  }
+
+  function publishClosedWorkspaceSources(entries: readonly ClosedWorkspaceSource[]): void {
+    if (closedWorkspaceRef.current === entries) return;
+    closedWorkspaceRef.current = entries;
+    setClosedWorkspaceSources(entries);
+  }
+
+  function pruneClosedWorkspaceSources(files: readonly FolderEntry[]): void {
+    const docs = liveEditor.current.documents;
+    publishClosedWorkspaceSources(reconcileClosedWorkspaceSources(
+      closedWorkspaceRef.current, docs, docs, files, null,
+    ));
+  }
+
+  function reopenClosedWorkspaceSource(entry: ClosedWorkspaceSource): void {
+    if (!isTauri() || commandInProgress.current || selectionInProgress.current) return;
+    const listing = selectedFolderRef.current;
+    const path = listing && resolveClosedWorkspaceSource(closedWorkspaceRef.current, entry, listing.files);
+    if (!path) {
+      setError('That recently closed source is no longer in this workspace.');
+      return;
+    }
+    // The existing Explorer loader owns authorization, busy guards and the
+    // listing/editor generation checks across the only asynchronous read.
+    void openFolderFile(path);
   }
 
   async function openFolderFile(path: string): Promise<void> {
@@ -1284,6 +1323,7 @@ export default function App() {
       selectedFolderRef.current = {
         path: result.path, files: result.files, projectRoots: result.projectRoots,
       };
+      pruneClosedWorkspaceSources(result.files);
       setFolderEntries(result.files);
       setFolderDirectories(result.directories);
       setProjectRoots(result.projectRoots);
@@ -2571,6 +2611,12 @@ export default function App() {
                 onSelectProject={chooseProjectTarget} documents={documents} activeId={activeId}
                 busy={busy || compilerBusy || compilerSelecting}
                 onOpen={path => void openFolderFile(path)} />
+              <ClosedWorkspaceSources entries={closedWorkspaceSources}
+                busy={!isTauri() || busy || compilerBusy || compilerSelecting}
+                onReopen={reopenClosedWorkspaceSource}
+                onClear={entries => {
+                  if (entries === closedWorkspaceRef.current) publishClosedWorkspaceSources([]);
+                }} />
             </section>
           ) : (
             <div className="sidebar-note">Choose a folder to browse its .srp files.</div>
