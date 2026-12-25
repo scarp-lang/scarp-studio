@@ -53,6 +53,14 @@ describe('conservative current-file function definition lookup', () => {
     expect(findLocalFunctionDefinition('funcra outer() { funcra inner() {} }', 'inner')).toBeNull();
     expect(findLocalFunctionDefinition('funcra real() {} "unterminated', 'real')).toBeNull();
   });
+  it('ignores declaration-shaped text in block comments and fenced raw strings', () => {
+    const source = '/* nested /* comment */ funcra hidden() {} funcra real() {} */\r\n' +
+      'bind text = r#"first\nfuncra anotherGhost() {}\n"#;\r\n' +
+      'pub funcra /* header trivia */ real() {}';
+    expect(findLocalFunctionDefinition(source, 'hidden')).toBeNull();
+    expect(findLocalFunctionDefinition(source, 'anotherGhost')).toBeNull();
+    expect(findLocalFunctionDefinition(source, 'real')?.line).toBe(5);
+  });
   it('bounds giant lines and source buffers', () => {
     expect(scarpCallNameAt('add()' + ' '.repeat(MAX_ASSIST_SCAN_UNITS), 1)).toBeNull();
     expect(findLocalFunctionDefinition('funcra add() {}\n' + ' '.repeat(MAX_DEFINITION_SOURCE_UNITS), 'add')).toBeNull();
