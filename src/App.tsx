@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
+import { AppearanceSettings } from './components/AppearanceSettings';
+import { loadAppearance, persistAppearance, readSystemAppearance, reducedMotionEditorOptions,
+  resolveAppearance, subscribeSystemAppearance } from './model/studioAppearance';
 import type * as Monaco from 'monaco-editor';
 import { ask, open } from '@tauri-apps/plugin-dialog';
 import { isTauri } from '@tauri-apps/api/core';
@@ -109,7 +112,6 @@ import { WorkspaceSplitter } from './components/WorkspaceSplitter';
 import { effectiveWorkspaceVisibility } from './model/workspaceFocus';
 import { isToggleScarpLineCommentShortcut, runToggleScarpLineComment } from './model/editorCommands';
 
-type Theme = 'dark' | 'light';
 type FolderEntry = { name: string; path: string };
 type PaletteMode = 'files' | 'commands' | 'line' | 'symbols';
 
@@ -155,14 +157,6 @@ const studioCommands: readonly NavigationEntry[] = [
     detail: starter.description,
   })),
 ];
-
-function getInitialTheme(): Theme {
-  try {
-    return localStorage.getItem('studio.theme') === 'light' ? 'light' : 'dark';
-  } catch {
-    return 'dark';
-  }
-}
 
 function getInitialEditorPreferences(): EditorPreferences {
   try {
@@ -255,7 +249,13 @@ export default function App() {
       flushDraftRecovery(true);
     }
   }
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [appearance, setAppearance] = useState(loadAppearance);
+  const [systemAppearance, setSystemAppearance] = useState(() => readSystemAppearance());
+  const resolvedAppearance = resolveAppearance(appearance, systemAppearance);
+  const theme = resolvedAppearance.theme;
+  const toggleTheme = () => setAppearance(current => ({
+    ...current, theme: theme === 'dark' ? 'light' : 'dark',
+  }));
   const [editorPreferences, setEditorPreferences] = useState(getInitialEditorPreferences);
   const [autoSavePreferences, setAutoSavePreferences] = useState(loadAutoSavePreferences);
   const autoSaveEnabledRef = useRef(autoSavePreferences.enabled);
@@ -751,7 +751,7 @@ export default function App() {
       case 'toggle-line-comment': void toggleLineComment(); break;
       case 'next-tab': cycleTab(1); break;
       case 'previous-tab': cycleTab(-1); break;
-      case 'theme': setTheme((current) => current === 'dark' ? 'light' : 'dark'); break;
+      case 'theme': toggleTheme(); break;
       case 'settings': setEditorSettingsOpen(true); break;
       case 'explorer': toggleExplorer(); break;
       case 'select-compiler': void selectCompiler(); break;
@@ -768,10 +768,19 @@ export default function App() {
     }
   }
 
+  useEffect(() => subscribeSystemAppearance(setSystemAppearance), []);
+  useEffect(() => persistAppearance(appearance), [appearance]);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem('studio.theme', theme); } catch { /* storage unavailable */ }
-  }, [theme]);
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.dataset.contrast = resolvedAppearance.highContrast ? 'high' : 'normal';
+    root.dataset.motion = resolvedAppearance.reducedMotion ? 'reduced' : 'normal';
+    return () => {
+      delete root.dataset.theme;
+      delete root.dataset.contrast;
+      delete root.dataset.motion;
+    };
+  }, [theme, resolvedAppearance.highContrast, resolvedAppearance.reducedMotion]);
 
   useEffect(() => {
     // Editor preferences remain local and never modify a source file.
@@ -2416,7 +2425,7 @@ export default function App() {
         >⚙ Settings</button>
         <button
           className="theme-button"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onClick={toggleTheme}
           aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         >
           {theme === 'dark' ? '☀ Light' : '☾ Dark'}
@@ -2425,6 +2434,8 @@ export default function App() {
 
       {editorSettingsOpen && (
         <section id="editor-settings" className="editor-settings" aria-label="Scarp editor settings">
+          <AppearanceSettings preferences={appearance} resolved={resolvedAppearance}
+            onChange={patch => setAppearance(current => ({ ...current, ...patch }))} />
           <DraftRecoveryPanel view={recoveryView}
             blocked={busy || compilerBusy || compilerSelecting || compilerScanning}
             onEnable={enableDraftRecovery} onDisable={disableDraftRecovery}
@@ -2915,7 +2926,7 @@ export default function App() {
                 key={active.id}
                 path={active.path || active.id + '.srp'}
                 language="scarp"
-                theme={theme === 'dark' ? 'vs-dark' : 'vs'}
+                theme={resolvedAppearance.monacoTheme}
                 value={active.content}
                 onChange={(content) => {
                   const nextContent = content ?? '';
@@ -2977,6 +2988,7 @@ export default function App() {
                 }}
                 loading={<div className="empty-state">Loading Scarp editor…</div>}
                 options={{
+                  ...reducedMotionEditorOptions(resolvedAppearance),
                   automaticLayout: true, fontSize: editorPreferences.fontSize, fontFamily: 'Consolas, monospace',
                   minimap: { enabled: editorPreferences.minimap }, scrollBeyondLastLine: false,
                   renderWhitespace: editorPreferences.showWhitespace ? 'all' : 'none',
