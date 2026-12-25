@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { StudioDocument } from '../model/documents';
+import { observedImportImpact } from '../model/sourceImportImpact';
+import { SourceImportImpact } from './SourceImportImpact';
 import {
   buildScarpImportGraph, listedImportNavigationTarget,
   type ListedImportSource, type ImportStatus,
@@ -22,6 +24,7 @@ export function SourceImportsPanel({
   documents, listed, activeId, busy, onOpen, initiallyExpanded = false,
 }: Props) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
+  const [showImpact, setShowImpact] = useState(false);
   const [status, setStatus] = useState<ImportStatus | 'all'>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -29,6 +32,8 @@ export function SourceImportsPanel({
     ? buildScarpImportGraph(documents, listed) : null,
   [expanded, documents, listed]);
   const node = graph?.nodes.find(item => item.documentId === activeId) ?? null;
+  const impact = useMemo(() => showImpact && graph ? observedImportImpact(graph, activeId) : null,
+    [showImpact, graph, activeId]);
   const filtered = (node?.imports ?? []).filter(edge =>
     (status === 'all' || edge.status === status) &&
     (!query.trim() || (edge.specifier + ' ' + edge.alias + ' ' +
@@ -69,6 +74,9 @@ export function SourceImportsPanel({
           {relatedCycles.length > 0 && <p className="sidebar-note" role="status">
             Possible import cycle among open buffers. Confirm with the official compiler.
           </p>}
+          <button type="button" aria-expanded={showImpact}
+            onClick={() => setShowImpact(v => !v)}>{showImpact ? 'Hide import impact' : 'Inspect import impact'}</button>
+          {impact && <SourceImportImpact key={node.documentId} impact={impact} />}
           <div className="imports-controls">
             <input type="search" value={query}
               aria-label="Filter Scarp imports" placeholder="Filter imports…"
