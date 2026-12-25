@@ -3,7 +3,7 @@ import { isDirty, type StudioDocument } from './documents';
 
 export const MAX_MANAGED_TABS = 200;
 export const MAX_TAB_QUERY = 160;
-export type TabFilter = 'all' | 'modified' | 'saved' | 'untitled';
+export type TabFilter = 'all' | 'modified' | 'saved' | 'untitled' | 'pinned';
 export type TabSort = 'tab-order' | 'name' | 'modified';
 export interface TabEntry {
   document: StudioDocument;
@@ -11,6 +11,7 @@ export interface TabEntry {
   active: boolean;
   modified: boolean;
   closeEligible: boolean;
+  pinned: boolean;
 }
 export interface TabInventory {
   entries: TabEntry[];
@@ -35,6 +36,7 @@ export function canBulkClose(document: StudioDocument): boolean {
 /** Metadata-only view, bounded independently of source length. */
 export function buildTabInventory(
   documents: readonly StudioDocument[], activeId: string | null,
+  pins: ReadonlySet<string> = new Set(),
 ): TabInventory {
   const visible = documents.slice(0, MAX_MANAGED_TABS);
   const labels = disambiguateDocumentNames(visible);
@@ -44,12 +46,13 @@ export function buildTabInventory(
       label: labels.get(document.id) ?? document.name,
       active: document.id === activeId,
       modified: isDirty(document),
-      closeEligible: canBulkClose(document),
+      closeEligible: !pins.has(document.id) && canBulkClose(document),
+      pinned: pins.has(document.id),
     })),
     total: documents.length,
     modified: documents.filter(isDirty).length,
     untitled: documents.filter(document => document.path === null).length,
-    closeEligible: visible.filter(canBulkClose).length,
+    closeEligible: visible.filter(document => !pins.has(document.id) && canBulkClose(document)).length,
     limited: documents.length > visible.length,
   };
 }
@@ -60,13 +63,16 @@ export function filterTabInventory(
   const terms = query.slice(0, MAX_TAB_QUERY).toLowerCase().trim().split(/\s+/).filter(Boolean);
   const result = entries.filter(entry => {
     if (filter === 'modified' && !entry.modified) return false;
-    if (filter === 'saved' && !entry.closeEligible) return false;
+    if (filter === 'saved' && !canBulkClose(entry.document)) return false;
+    if (filter === 'pinned' && !entry.pinned) return false;
     if (filter === 'untitled' && entry.document.path !== null) return false;
     const haystack = (entry.label + ' ' + (entry.document.path ?? '')).toLowerCase();
     return terms.every(term => haystack.includes(term));
   });
   if (sort === 'name') result.sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }));
   if (sort === 'modified') result.sort((a, b) => Number(b.modified) - Number(a.modified));
+  // Stable sorting keeps chosen filename/modified ordering inside each group.
+  result.sort((a, b) => Number(b.pinned) - Number(a.pinned));
   return result;
 }
 
@@ -99,9 +105,21 @@ export function currentTabSelection(
 /** Select visible clean rows, without retaining hidden selections. */
 export function selectVisibleTabs(entries: readonly TabEntry[]): TabSelection[] {
   return entries.slice(0, MAX_MANAGED_TABS).flatMap(entry => {
-    const selection = tabSelection(entry.document);
+    const selection = entry.closeEligible ? tabSelection(entry.document) : null;
     return selection ? [selection] : [];
   });
+}
+
+/** Pin only identities that are still open; edits and Save As preserve a pin,
+ * but a closed tab or a new tab for the same pathname does not inherit it. */
+export function toggleOpenTabPin(
+  pins: ReadonlySet<string>, documents: readonly StudioDocument[], id: string,
+): Set<string> {
+  const current = new Set(documents.map(document => document.id));
+  const next = new Set([...pins].filter(pin => current.has(pin)));
+  if (next.delete(id)) return next;
+  if (current.has(id) && next.size < MAX_MANAGED_TABS) next.add(id);
+  return next;
 }
 
 /** Fail closed if any requested tab has become invalid. No partial close. */
