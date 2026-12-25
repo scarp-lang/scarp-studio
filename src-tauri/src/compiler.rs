@@ -455,13 +455,14 @@ fn project_run_args(folder: &Path, interactive: bool) -> Vec<OsString> {
     args
 }
 
-// The official test JSON v2 envelope was published in alpha.9. Older
-// compilers keep the human-readable report without any schema assumption.
+// Test-report v2 was published in the 0.0.6 alpha line. Other version
+// families opt in only after their actual list/run/exit contract is checked.
 fn supports_structured_project_tests(version: &str) -> bool {
-    version
-        .strip_prefix("0.0.6-alpha.")
-        .and_then(|suffix| suffix.parse::<u16>().ok())
-        .is_some_and(|alpha| alpha >= 9)
+    version == "0.0.8-alpha.8"
+        || version
+            .strip_prefix("0.0.6-alpha.")
+            .and_then(|suffix| suffix.parse::<u16>().ok())
+            .is_some_and(|alpha| alpha >= 9)
 }
 
 /// Only an ordinary CLI exit can support a trusted structured test report.
@@ -943,6 +944,32 @@ mod tests {
     }
 
     #[test]
+    fn exact_alpha8_keeps_project_report_arguments_scoped_to_test_actions() {
+        let root = Path::new("project with spaces");
+        for (action, flag) in [("list-tests", "--list"), ("run-tests", "--require-tests")] {
+            let args = project_test_args(action, root, "0.0.8-alpha.8").unwrap();
+            assert_eq!(
+                args,
+                vec![
+                    OsString::from("test"),
+                    OsString::from("--json=v2"),
+                    OsString::from(flag),
+                    OsString::from("--"),
+                    root.as_os_str().to_owned(),
+                ]
+            );
+            let unqualified = project_test_args(action, root, "0.0.8-alpha.9").unwrap();
+            assert!(!unqualified.iter().any(|arg| arg == "--json=v2"));
+        }
+        for action in ["info", "verify"] {
+            assert_eq!(
+                project_test_args(action, root, "0.0.8-alpha.8").unwrap(),
+                project_action_args(action, root).unwrap()
+            );
+        }
+    }
+
+    #[test]
     fn structured_project_test_reports_require_expected_native_exit_codes() {
         assert!(allowed_project_test_exit_code("list-tests", Some(0)));
         assert!(!allowed_project_test_exit_code("list-tests", Some(1)));
@@ -979,6 +1006,9 @@ mod tests {
         assert!(supports_structured_project_tests("0.0.6-alpha.9"));
         assert!(supports_structured_project_tests("0.0.6-alpha.10"));
         assert!(!supports_structured_project_tests("garbage"));
+        assert!(supports_structured_project_tests("0.0.8-alpha.8"));
+        assert!(!supports_structured_project_tests("0.0.8-alpha.80"));
+        assert!(!supports_structured_project_tests("0.0.8-alpha.8-custom"));
     }
 
     #[test]
