@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeRanges, makeOutline, matchesOutline, outlineTarget } from './sourceBreadcrumbs';
+import { activeRanges, filterOutline, makeOutline, matchesOutline, outlineTarget } from './sourceBreadcrumbs';
 import type { StudioDocument } from './documents';
 
 function snap(content: string, revision = 0): StudioDocument {
@@ -56,6 +56,20 @@ describe('standalone active-source breadcrumbs', () => {
     expect(outlineTarget(outline,{...document,id:'new-session'},entry)).toBe(null);
     expect(outlineTarget(outline,document,{...entry})).toBe(null);
     expect(matchesOutline(outline,{...document,content:document.content + ' '})).toBe(false);
+  });
+
+  it('intersects kind and text without confusing a name with declaration kind', () => {
+    const outline = makeOutline(snap('record FunctionOptions {}\n' +
+      'funcra functionArguments() {}\nvariant ResultCase { Good(integer) }\nrecord Other {}'));
+    const names = (query: string, kind?: 'all' | 'function' | 'record' | 'variant') =>
+      filterOutline(outline, query, kind).map(entry => entry.name);
+
+    expect(names(' Function ', 'record')).toEqual(['FunctionOptions']);
+    expect(names(' Function ', 'function')).toEqual(['functionArguments']);
+    expect(names(' Function ', 'variant')).toEqual([]);
+    expect(names('', 'record')).toEqual(['FunctionOptions', 'Other']);
+    expect(names(' VARIANT ')).toEqual(['ResultCase']);
+    expect(names('')).toEqual(['FunctionOptions', 'functionArguments', 'ResultCase', 'Other']);
   });
 
   it('bounds displayed declarations and flags that the inventory was truncated', () => {
