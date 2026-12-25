@@ -464,6 +464,14 @@ button:focus-visible, [role="tab"]:focus-visible { outline: 2px solid #529eff; o
 .workspace { overflow-y: auto; }
 .editor-output-region { display: flex; flex-direction: column; flex: 1 0 300px; min-width: 0; min-height: 300px; }
 .editor-output-region > .editor-panel { flex: 1 1 0; min-height: 100px; }
+.studio-breadcrumbs { flex: 0 0 auto; min-width: 0; border-bottom: 1px solid var(--border); }
+.studio-breadcrumb-strip { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 4px 8px; }
+.studio-breadcrumb-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-breadcrumb-toggle { margin-inline-start: auto; }
+.studio-breadcrumb-outline { padding: 4px 8px; max-height: 14rem; overflow: auto; }
+.studio-breadcrumb-outline ul { list-style: none; padding: 0; margin: 4px 0; }
+.studio-breadcrumb-outline button { text-align: start; }
+.studio-breadcrumb-outline small { margin-inline-start: 6px; }
 .editor-output-region > .compiler-panel.output-normal { max-height: none; }
 .editor-output-region > .compiler-panel.output-expanded { max-height: calc(100% - 100px); }
 .workspace-settings {

@@ -49,6 +49,7 @@ import { WorkspaceCreatePanel } from './components/WorkspaceCreatePanel';
 import { workspaceCreationTargets, type WorkspaceCreateRequest } from './model/workspaceCreate';
 import { createWorkspaceItem } from './services/workspaceCreate';
 import { SourceInsightsPanel, type InsightNavigation } from './components/SourceInsightsPanel';
+import { SourceBreadcrumbs } from './components/SourceBreadcrumbs';
 import { WorkingChangesPanel } from './components/WorkingChangesPanel';
 import { SourceImportsPanel } from './components/SourceImportsPanel';
 import { SourceBookmarksPanel } from './components/SourceBookmarksPanel';
@@ -2903,6 +2904,9 @@ export default function App() {
             </div>
           )}
           <div className="editor-output-region" ref={editorOutputRegion}>
+          {active && !focusMode && <SourceBreadcrumbs key={active.id} document={active}
+            line={cursor.line} column={cursor.column} busy={busy || compilerBusy || compilerSelecting || compilerScanning}
+            onNavigate={jumpToSourceInsight} />}
           <div id="scarp-editor-panel" className="editor-panel" role="tabpanel"
             aria-labelledby={active ? 'studio-tab-' + active.id : undefined}
             aria-label={active ? undefined : 'Scarp source editor'}>
