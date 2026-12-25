@@ -1,14 +1,12 @@
 # Next Scarp Studio pre-release — verification plan
 
-**Target:** `v0.0.2-alpha.1` (experimental Windows x64, source in draft).  
-**Already published:** `v0.0.1-alpha.2` (editor-only).  
-**Release status:** NOT APPROVED / NOT PUBLISHED. Source version strings and successful CI artifacts are not releases.
+**Target:** v0.0.2-beta.1 (experimental Windows x64; source candidate).
+**Last published:** [v0.0.2-alpha.1](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.2-alpha.1).
+**Status:** NOT APPROVED / NOT PUBLISHED. Passing candidate checks or build artifacts do not create a release.
 
-## 1. Review the candidate stack
+## 1. Review the exact candidate
 
-The integrated Windows IDE began in [PR #55](https://github.com/scarp-lang/scarp-studio/pull/55), extended through release hardening #64, Scarp alpha.17 support #74/#75, compiler discovery #76, guarded Auto Save #77, unique tab identities #78, Replace All review #79, Downloads-priority scan #80 and Settings reset #81. The complete reviewed source is now grouped in a **single [draft PR #82 targeting protected main](https://github.com/scarp-lang/scarp-studio/pull/82)**. **Use the exact PR #82 head and its own successful Windows Actions run for testing and any eventual approved merge.** The older nested drafts remain historical code review surfaces; do not merge overlapping chains independently or use an ancestor build to claim acceptance of this complete candidate.
-
-Do not create a release tag until the owner has explicitly reviewed and authorized both the source merge and the separate release publication. The old `publish-editor-alpha2.yml` workflow is restricted to `0.0.1-alpha.2` and **must not** be reused for `0.0.2-alpha.1`.
+Use the approved Studio PR and its exact head; verify the same sources again through a successful protected-main Windows workflow before recording a releasable commit. The [candidate notes](../.github/release-notes/v0.0.2-beta.1.md) describe this proposed delta and its limitations. PR #82 is the historical first compiler-integrated release, not the source of this candidate. The historical publish workflow for v0.0.1-alpha.2 must not be reused. The owner must separately authorize source merge and publication.
 
 ## 2. Run the read-only checks
 
@@ -90,9 +88,9 @@ Keep this candidate unreleased until all of these hold:
 - All required checks pass for the **final merged source commit**, not only the PR head.
 - Actual Windows GUI cases are recorded as PASS; blocking safety issues are resolved.
 - The exact release assets and hashes are verified; unsigned Windows warnings and limitations are accurately disclosed.
-- The owner **separately and explicitly approves** publication of `v0.0.2-alpha.1` from the exact source commit.
+- The owner **separately and explicitly approves** publication of `v0.0.2-beta.1` from the exact source commit.
 
-Until then, share only GitHub Actions development artifacts as **unsigned test candidates**, not a GitHub release. The release notes in `.github/release-notes/v0.0.2-alpha.1.md` are a draft, not a publication signal.
+Until then, share only GitHub Actions development artifacts as **unsigned test candidates**, not a GitHub release. The release notes in `.github/release-notes/v0.0.2-beta.1.md` are a draft, not a publication signal.
 
 ## References
 
