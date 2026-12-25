@@ -1029,7 +1029,7 @@ button:focus-visible, [role="tab"]:focus-visible { outline: 2px solid #529eff; o
 }
 .editor-manager-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 5px;
   padding: 4px;
@@ -1054,6 +1054,7 @@ button:focus-visible, [role="tab"]:focus-visible { outline: 2px solid #529eff; o
   font-size: 11px;
   overflow-wrap: anywhere;
 }
+.editor-manager-row .editor-manager-pin[aria-pressed='true'] { color: var(--accent); }
 .editor-manager-row small { color: var(--muted); font-size: 10px; }
 .editor-manager-row button:hover:not(:disabled) { color: var(--accent); }
 .editor-manager-content :is(input, select, button):focus-visible {

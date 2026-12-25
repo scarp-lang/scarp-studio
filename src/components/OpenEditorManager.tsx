@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { StudioDocument } from '../model/documents';
 import {
   buildTabInventory, currentTabSelection, filterTabInventory, matchesTabSelection,
-  selectVisibleTabs, tabSelection, MAX_TAB_QUERY,
+  selectVisibleTabs, tabSelection, toggleOpenTabPin, MAX_TAB_QUERY,
   type TabFilter, type TabSelection, type TabSort,
 } from '../model/openEditorManagement';
 
@@ -21,6 +21,7 @@ const filters: readonly { value: TabFilter; label: string }[] = [
   { value: 'modified', label: 'Unsaved changes' },
   { value: 'saved', label: 'Saved sources' },
   { value: 'untitled', label: 'Untitled buffers' },
+  { value: 'pinned', label: 'Pinned tabs' },
 ];
 const orders: readonly { value: TabSort; label: string }[] = [
   { value: 'tab-order', label: 'Tab order' },
@@ -37,12 +38,14 @@ export function OpenEditorManager({
   const [sort, setSort] = useState<TabSort>('tab-order');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<TabSelection[]>([]);
+  const [pins, setPins] = useState<ReadonlySet<string>>(() => new Set());
   const inventory = useMemo(() => expanded
-    ? buildTabInventory(documents, activeId) : null, [expanded, documents, activeId]);
+    ? buildTabInventory(documents, activeId, pins) : null, [expanded, documents, activeId, pins]);
   const filtered = useMemo(() => inventory
     ? filterTabInventory(inventory.entries, query, filter, sort) : [],
     [inventory, query, filter, sort]);
-  const valid = useMemo(() => currentTabSelection(selected, documents), [selected, documents]);
+  const valid = useMemo(() => currentTabSelection(selected, documents)
+    .filter(item => !pins.has(item.id)), [selected, documents, pins]);
   const stale = selected.length !== valid.length;
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
@@ -53,14 +56,14 @@ export function OpenEditorManager({
     setSelected([]);
   }
   function toggleSelection(document: StudioDocument, checked: boolean) {
-    const selection = tabSelection(document);
+    const selection = pins.has(document.id) ? null : tabSelection(document);
     setSelected(previous => {
       const remaining = previous.filter(item => item.id !== document.id);
       return checked && selection ? [...remaining, selection] : remaining;
     });
   }
   function closeSelected() {
-    if (busy || stale || !selected.length) return;
+    if (busy || stale || !selected.length || selected.some(item => pins.has(item.id))) return;
     if (onClose(selected)) setSelected([]);
   }
   return (
@@ -78,7 +81,8 @@ export function OpenEditorManager({
         {inventory && <div className="editor-manager-content">
           <p className="insights-disclaimer">
             Batch close is limited to saved, unmodified source tabs. Unsaved and untitled buffers
-            are protected. No source files are changed or deleted.
+            are protected. Session pins also keep tabs out of batch close. Pins do not prevent
+            closing a tab explicitly. No source files are changed or deleted.
           </p>
           <div className="editor-manager-summary" role="status">
             {inventory.total} open · {inventory.modified} modified · {inventory.untitled} untitled
@@ -128,6 +132,15 @@ export function OpenEditorManager({
                   onClick={() => onActivate(document)}>
                   <span>{entry.label}</span>
                   <small>{entry.modified ? 'Modified' : document.path === null ? 'Untitled' : 'Saved'}</small>
+                </button>
+                <button type="button" className="editor-manager-pin"
+                  aria-pressed={entry.pinned} disabled={busy}
+                  aria-label={(entry.pinned ? 'Unpin ' : 'Pin ') + entry.label}
+                  onClick={() => {
+                    setPins(previous => toggleOpenTabPin(previous, documents, document.id));
+                    resetFilter();
+                  }}>
+                  {entry.pinned ? 'Unpin' : 'Pin'}
                 </button>
               </div>;
             })}
