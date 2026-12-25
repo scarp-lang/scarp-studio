@@ -26,6 +26,12 @@ describe('local function signature assistance', () => {
     expect(at(header + 'add("abc|", 2);')).toBeNull();
     expect(at(header + 'add(1, // |comment\n2);')).toBeNull();
   });
+  it('keeps block comments and fenced raw strings opaque while selecting arguments', () => {
+    expect(at(header + 'add(1 /* comma , braces [ */ , |);')?.activeParameter).toBe(1);
+    expect(at(header + 'add(1, /* |comment */ 2);')).toBeNull();
+    expect(at(header + 'add(r#"first\nline,c"#, |);')?.activeParameter).toBe(1);
+    expect(at(header + 'add(r#"first\n| comma,c"#, 2);')).toBeNull();
+  });
   it('preserves nested collection types and multiline declaration labels', () => {
     const src = 'funcra collect(\n items: map<string, list<integer>>, // comment\n count: integer\n) -> unit {}\ncollect(1, |);';
     expect(at(src)).toMatchObject({ parameters: ['items: map<string, list<integer>>', 'count: integer'], activeParameter: 1 });
