@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import type { StudioDocument } from '../model/documents';
 import {
   scarpIdentifierAtCursor, findOpenCodeReferences,
-  currentReferenceNavigationTarget, countReferenceRoles,
+  currentReferenceNavigationTarget, countReferenceRoles, groupOpenCodeReferences,
 } from '../model/openCodeReferences';
+import type { ReferenceRole } from '../model/openCodeReferences';
 import type { InsightNavigation } from './SourceInsightsPanel';
 
 const PAGE_SIZE = 24;
@@ -24,18 +25,20 @@ export function CodeReferencesPanel({
   const [query,setQuery] = useState(initialQuery);
   const [caseSensitive,setCaseSensitive] = useState(true);
   const [scope,setScope] = useState<'all'|'active'>('all');
+  const [role,setRole] = useState<ReferenceRole | 'all'>('all');
   const [page,setPage] = useState(1);
   const [hint,setHint] = useState<string | null>(null);
   const active = documents.find(doc=>doc.id===activeId) ?? null;
   const result = useMemo(() => !expanded || !query.trim() ? null :
     findOpenCodeReferences(documents,query.trim(),{
-      caseSensitive,scope,activeId,
-    }),[expanded,query,caseSensitive,scope,activeId,documents]);
+      caseSensitive,scope,activeId,role:role==='all' ? undefined : role,
+    }),[expanded,query,caseSensitive,scope,activeId,role,documents]);
   const pages = Math.max(1,Math.ceil((result?.hits.length ?? 0)/PAGE_SIZE));
   const displayedPage = Math.min(page,pages);
   const visible = result?.hits.slice((displayedPage-1)*PAGE_SIZE,
     displayedPage*PAGE_SIZE) ?? [];
   const roles = result ? countReferenceRoles(result.hits) : null;
+  const visibleGroups = groupOpenCodeReferences(visible);
 
   function useCursor(): void {
     if (!active) {
@@ -83,6 +86,17 @@ export function CodeReferencesPanel({
           <label><input type="checkbox" checked={scope==='active'}
             onChange={event=>{setScope(event.target.checked?'active':'all');setPage(1);}}/>
             Current tab only</label>
+          <label>Reference kind
+            <select value={role} onChange={event=>{
+              const value = event.currentTarget.value;
+              setRole(value==='usage' || value==='declaration-like' ? value : 'all');
+              setPage(1);
+            }}>
+              <option value="all">All matches</option>
+              <option value="declaration-like">Declaration-like only</option>
+              <option value="usage">Uses only</option>
+            </select>
+          </label>
         </div>
         {hint && <p className="sidebar-note" role="status">{hint}</p>}
         {!query.trim() && <p className="sidebar-note">
@@ -100,9 +114,11 @@ export function CodeReferencesPanel({
             {result.skippedDocuments} skipped
           </p>
           <div className="references-list">
-            {visible.map(hit=><div className="references-row" key={hit.id}>
+            {visibleGroups.map(group=><section key={group.documentId}
+              aria-label={'Matches in '+group.documentName}>
+              <strong>{group.documentName}</strong>
+              {group.hits.map(hit=><div className="references-row" key={hit.id}>
               <div className="references-title">
-                <strong>{hit.documentName}</strong>
                 <span>{hit.role} · {hit.line}:{hit.column}</span>
               </div>
               <code title={hit.preview}>{hit.preview}</code>
@@ -115,9 +131,10 @@ export function CodeReferencesPanel({
                 }}>
                 Go to reference
               </button>
-            </div>)}
+              </div>)}
+            </section>)}
             {!visible.length && !result.error && <p className="sidebar-note">
-              No matching code identifiers in the scanned open buffers.
+              No matching code identifiers for this filter in the scanned open buffers.
             </p>}
           </div>
           {pages>1 && <div className="insights-pages">

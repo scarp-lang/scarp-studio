@@ -138,3 +138,52 @@ describe('read-only lexical code references across open files',()=>{
     expect(source.content).toBe('name();');
   });
 });
+
+describe('reference kind and coverage boundaries',()=>{
+  it('filters before applying the result budget within an unsaved tab',()=>{
+    const document = {...docs('a.srp','name '.repeat(MAX_REFERENCE_HITS+1)),
+      savedContent:'',content:'name '.repeat(MAX_REFERENCE_HITS+1)+'bind name = 1;'};
+    const report = findOpenCodeReferences([document],'name',
+      {...options,role:'declaration-like'});
+    expect(report.complete).toBe(true);
+    expect(report.hits.map(hit=>hit.role)).toEqual(['declaration-like']);
+    expect(document.savedContent).toBe('');
+    expect(findOpenCodeReferences([document],'name',{...options,role:'usage'}).complete)
+      .toBe(false);
+  });
+
+  it('scans later tabs after exactly filling the budget without claiming omitted hits',()=>{
+    const capped = docs('full.srp','name '.repeat(MAX_REFERENCE_HITS));
+    const clean = docs('clean.srp','other();');
+    const report = findOpenCodeReferences([capped,clean],'name',options);
+    expect(report.complete).toBe(true);
+    expect(report.searchedDocuments).toBe(2);
+    expect(report.skippedDocuments).toBe(0);
+    expect(report.matches).toBe(MAX_REFERENCE_HITS);
+  });
+
+  it('does not double-count source or line budget exclusions after earlier skips',()=>{
+    const huge = docs('big.srp','x'.repeat(512*1024+1));
+    const cap = docs('full.srp','name '.repeat(MAX_REFERENCE_HITS));
+    const exact = docs('one-more.srp','name();');
+    const ignored = docs('ignored.srp','other();');
+    const report = findOpenCodeReferences([huge,cap,exact,ignored],'name',options);
+    expect(report.complete).toBe(false);
+    expect(report.searchedDocuments).toBe(2);
+    expect(report.skippedDocuments).toBe(2);
+    const lineReport = findOpenCodeReferences([docs('many.srp','\n'.repeat(20001)),exact],
+      'name',options);
+    expect(lineReport.searchedDocuments).toBe(1);
+    expect(lineReport.skippedDocuments).toBe(1);
+    expect(lineReport.complete).toBe(false);
+  });
+
+  it('keeps duplicate display names grouped by actual distinct tab identity',()=>{
+    const left = docs('main.srp','name();');
+    const right = {...left,id:'other-root',revision:1};
+    const result = findOpenCodeReferences([left,right],'name',options);
+    const groups = groupOpenCodeReferences(result.hits);
+    expect(groups.map(group=>group.documentId)).toEqual([left.id,right.id]);
+    expect(currentReferenceNavigationTarget(groups[1].hits[0],[left])).toBeNull();
+  });
+});
