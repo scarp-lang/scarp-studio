@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { buildExplorerGroups, filterExplorerGroups, isHiddenByCollapsedExplorerAncestor, explorerHeadingIndent, explorerSourceIndent, explorerDirectoryLabel, type ExplorerDirectory, type ExplorerFilter } from '../model/explorerView';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { buildExplorerGroups, expandExplorerSourceAncestors, filterExplorerGroups, findActiveExplorerSource, isHiddenByCollapsedExplorerAncestor, explorerHeadingIndent, explorerSourceIndent, explorerDirectoryLabel, type ExplorerDirectory, type ExplorerFilter } from '../model/explorerView';
 import type { StudioDocument } from '../model/documents';
 import type { ListedProjectSource } from '../model/projectQuickOpen';
 
@@ -22,15 +22,38 @@ export function ProjectExplorer({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ExplorerFilter>('all');
   const [collapsed, setCollapsed] = useState<ReadonlySet<ExplorerDirectory>>(() => new Set());
+  const [revealPath, setRevealPath] = useState<string | null>(null);
+  const activeRow = useRef<HTMLButtonElement>(null);
   const groups = useMemo(() => buildExplorerGroups(
     files, documents, activeId, directories, projectRoots.map(root => root.directory),
   ), [files, documents, activeId, directories, projectRoots]);
   const filtered = useMemo(() => filterExplorerGroups(groups, query, filter), [groups, query, filter]);
+  const activeSource = useMemo(() => findActiveExplorerSource(groups), [groups]);
+  const activePath = activeSource?.path;
+  useEffect(() => {
+    if (revealPath === null) return;
+    setRevealPath(null);
+    // Busy changes, listing refreshes and tab switches can invalidate an
+    // earlier click. Never focus or open a different row in that case.
+    if (busy || activePath !== revealPath) return;
+    const row = activeRow.current;
+    if (!row || row.closest('[hidden]')) return;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activePath, busy, revealPath]);
   const total = groups.reduce((sum, group) => sum + group.sources.length, 0);
   const shown = filtered.reduce((sum, group) => sum + group.sources.length, 0);
   const searching = query.trim().length > 0 || filter !== 'all';
   const visibleGroups = searching ? filtered : filtered.filter(group =>
     !isHiddenByCollapsedExplorerAncestor(group.directory, collapsed));
+
+  function revealActive() {
+    if (busy || !activeSource) return;
+    setQuery('');
+    setFilter('all');
+    setCollapsed(current => expandExplorerSourceAncestors(current, activeSource.directory));
+    setRevealPath(activeSource.path);
+  }
 
   function toggle(directory: ExplorerDirectory) {
     setCollapsed(current => {
@@ -55,6 +78,9 @@ export function ProjectExplorer({
     </div>
     <div className="explorer-summary" role="status">{shown} of {total} listed sources</div>
     <div className="explorer-group-actions">
+      <button type="button" disabled={busy || !activeSource}
+        title={searching ? 'Clear filters and reveal the active listed file' : 'Reveal the active listed file'}
+        onClick={revealActive}>{searching ? 'Clear filters & reveal active file' : 'Reveal active file'}</button>
       <button type="button" disabled={searching} onClick={() => setCollapsed(new Set())}>Expand all</button>
       <button type="button" disabled={searching} onClick={() => setCollapsed(new Set(groups.map(g => g.directory)))}>Collapse all</button>
     </div>
@@ -86,6 +112,7 @@ export function ProjectExplorer({
         </div>
         <div id={groupId} hidden={!expanded}>
           {group.sources.map(source => <button type="button" className={'file-row explorer-source' + (source.active ? ' selected' : '')}
+            ref={source.active ? activeRow : undefined}
             key={source.path} aria-current={source.active ? 'true' : undefined} title={source.path}
             style={{ paddingLeft: explorerSourceIndent(group.directory) }}
             disabled={busy} onClick={() => onOpen(source.path)}>
