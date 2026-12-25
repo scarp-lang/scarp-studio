@@ -10,7 +10,7 @@ const provenance = {
   source_tree: 'b'.repeat(40),
   run_url: 'https://github.com/scarp-lang/scarp-studio/actions/runs/123',
   run_attempt: 1,
-  studio_version: '0.0.2-alpha.1',
+  studio_version: '0.0.2-beta.1',
   compiler_version: '0.0.6-alpha.20',
   compiler_zip_sha256: '68a5ee47f24e2e36dd7fb1fcc6257feaea291d801048f7866bff1a7e4994aca2',
   acceptance_matrix_sha256: matrixHash(matrix),
@@ -18,7 +18,7 @@ const provenance = {
   manual_gui_acceptance: 'NOT RUN',
   files: [
     { file: 'scarp-studio.exe', sha256: 'c'.repeat(64), size_bytes: 100 },
-    { file: 'Scarp Studio_0.0.2-alpha.1_x64-setup.exe', sha256: 'd'.repeat(64), size_bytes: 200 },
+    { file: 'Scarp Studio_0.0.2-beta.1_x64-setup.exe', sha256: 'd'.repeat(64), size_bytes: 200 },
   ],
 };
 const fresh = () => createReport(provenance, matrix);
@@ -44,7 +44,13 @@ test('reject stale provenance and old compiler or changed matrix', () => {
   for (const patch of [
     { publication_authorized: true },
     { manual_gui_acceptance: 'PASS' },
+    { studio_version: '0.0.2-alpha.1' },
+    { studio_version: '0.0.2-alpha.2' },
     { compiler_version: '0.0.6-alpha.19' },
+    { compiler_zip_sha256: '0'.repeat(64) },
+    { files: [provenance.files[0], { ...provenance.files[1], file: 'Scarp Studio_0.0.2-alpha.1_x64-setup.exe' }] },
+    { files: [provenance.files[0], { ...provenance.files[1], file: 'Scarp Studio_0.0.2-alpha.2_x64-setup.exe' }] },
+    { files: [provenance.files[0], { ...provenance.files[1], file: 'Scarp Studio_0.0.2-beta.1_arm64-setup.exe' }] },
     { acceptance_matrix_sha256: '0'.repeat(64) },
     { run_attempt: 0 },
     { source_commit: 'unknown' },

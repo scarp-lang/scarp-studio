@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { version as studioVersion } from '../package.json';
 import Editor from '@monaco-editor/react';
 import type * as Monaco from 'monaco-editor';
 import { ask, open } from '@tauri-apps/plugin-dialog';
@@ -3367,7 +3368,7 @@ export default function App() {
             recoveryView.blocked ? "Review" : recoveryView.paused ? "Paused" : recoveryView.enabled ? "On" : "Off"}
         </button>
         <span>Scarp · .srp</span>
-        <span className="status-version" title="Unreleased development candidate">0.0.2-alpha.1 · development candidate</span>
+        <span className="status-version" title="Unreleased development candidate">{studioVersion} · development candidate</span>
         </div>
       </footer>
     </div>
