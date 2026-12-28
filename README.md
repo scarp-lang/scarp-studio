@@ -2,15 +2,21 @@
 
 **Scarp Studio** is an Apache-2.0 desktop IDE for the **Scarp programming language only** (`.srp`). It is built with Tauri 2, Rust, React/TypeScript and Monaco Editor, with Windows 11 as the initial target.
 
-## Published version vs. development work
+## Download the Windows x64 preview
 
-- **Published:** [`v0.0.1-alpha.2`](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.1-alpha.2), released 2026-11-12. This is an **experimental, unsigned Windows x64 editor-only pre-release**; it does *not* ship native Scarp Run/Verify, structured diagnostics or full project tools. Interactive Windows 11 acceptance is still incomplete. Use disposable sources and back up your files.
-- **Unreleased development:** the complete compiler-integrated IDE is under review as the consolidated **[main-targeted draft PR #82](https://github.com/scarp-lang/scarp-studio/pull/82)**, which includes the original [integration #55](https://github.com/scarp-lang/scarp-studio/pull/55), all subsequent release-hardening changes and recent safety drafts [#76–#81](https://github.com/scarp-lang/scarp-studio/pull/81). This is an **unsigned Windows testing candidate**, not a published or merged pre-release; previously published alpha.2 remains editor-only.
-- **Next candidate:** the unpublished Windows x64 source target is `v0.0.2-beta.1`. The qualification baseline stays Scarp `v0.0.6-alpha.20` (separately installed, not bundled). A source version does not authorize publication.
+[Scarp Studio v0.0.2-beta.1](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.2-beta.1) is the current published pre-release. On the release page, choose the portable executable or the unsigned NSIS installer and verify the download against the attached SHA256SUMS.txt. The release has no Linux or macOS packages.
 
-## Features in the current development branch (not in alpha.2)
+The beta includes Explorer breadcrumbs, import impact and references, tab pins, grouped problems, structured test reports and working-patch export. It passed its [published Windows CI run](https://github.com/scarp-lang/scarp-studio/actions/runs/51768898673); manual Windows GUI and installer acceptance were not run. Live interactive stdin in the output panel is not included in this beta.
 
-- Scarp-only Monaco editing, conservative syntax highlighting, hover, completion snippets, bounded `funcra` / `record` / `variant` declaration outline, starter programs, multiple tabs and dirty-state preservation. The source-matched `qa/windows/08-declaration-outline.srp` exercises the same syntax in actual official compiler Verify/Run smoke checks across alpha.17–alpha.19. The outline and Monaco document symbols distinguish functions, structs and tagged variants, including public declarations, without scanning arbitrary files. The Examples menu now contains **While, Break and Continue** and **Nested Repeat and While** starters, each embedded from the exact checked-in `.srp` QA fixture rather than a separately maintained copy. Windows CI runs both with independently SHA-256-pinned compiler versions; real GUI acceptance C26/E53 is still pending. The Examples menu now contains **While, Break and Continue** and **Nested Repeat and While** starters, each embedded from the exact checked-in `.srp` QA fixture rather than a separately maintained copy. Windows CI runs both with independently SHA-256-pinned compiler versions; real GUI acceptance C26 is still pending.
+### Choose a compiler for Run and Verify
+
+Studio does not bundle Scarp. To use the beta's automated Windows CI compiler baseline, install [Scarp v0.0.6-alpha.20](https://github.com/scarp-lang/scarp/releases/tag/v0.0.6-alpha.20) separately, select the trusted executable in Studio, and run Verify before Run on a saved .srp file. The compiler also has a newer [v0.0.9-alpha.2 pre-release](https://github.com/scarp-lang/scarp/releases/tag/v0.0.9-alpha.2), but the Studio beta release does not qualify that newer pairing.
+
+## Implementation and compatibility notes
+
+This section includes historical development notes and CI checks. Use the published release notes above to determine what ships in the beta.
+
+- Scarp-only Monaco editing, conservative syntax highlighting, hover, completion snippets, bounded `funcra` / `record` / `variant` declaration outline, starter programs, multiple tabs and dirty-state preservation. The source-matched `qa/windows/08-declaration-outline.srp` exercises the same syntax in actual official compiler Verify/Run smoke checks across alpha.17–alpha.19. The outline and Monaco document symbols distinguish functions, structs and tagged variants, including public declarations, without scanning arbitrary files. The Examples menu now contains **While, Break and Continue** and **Nested Repeat and While** starters, each embedded from the exact checked-in `.srp` QA fixture rather than a separately maintained copy. Windows CI runs both with independently SHA-256-pinned compiler versions; real GUI acceptance C26/E53 is still pending.
 - **Current-main editor safety retained:** locally validated/persisted font size, tab size and word wrap; live Save As collision guards; serialized native confirmation dialogs; 4 MiB UTF-8 source limits and selected-folder file membership restrictions.
 - **Save All (integrated draft):** Ctrl+Alt+S, toolbar and command palette save modified Scarp tabs in sequence, preserving newer edits and stopping on cancellation, external modifications or path collisions. The native Save As response and asynchronous pre-write disk checks are also guarded against changed or closed source snapshots: an outdated save intent cannot write captured old bytes; Save All still refreshes each later item before its turn. It never auto-runs code. **Post-write read-back (unreleased draft):** after each Save/Save As, a 4 MiB-bounded UTF-8 re-read confirms the exact bytes that Studio wrote before marking a tab saved or proceeding to the next Save All item. If the destination is modified, missing, unreadable or oversized, Studio reports an uncertain/failed save and preserves dirty buffer state; this is a best-effort check, not an atomic compare-and-swap or overwrite guarantee.
 - **Auto Save (new integration draft):** opt-in (off by default) and persisted locally, with 1/3/5-second inactivity delays. Saves only named dirty `.srp` files, including inactive tabs; it never opens Save As. Auto Save uses existing external-change comparisons, bounded post-write read-back, per-tab revision guards and bounded retry scheduling, and pauses during compiler operations and native file dialogs. The setting is exposed through the main Settings navigation, Ctrl+, and status bar.
@@ -96,11 +102,11 @@ Pull-request CI tests separately SHA-256-pinned official Scarp alpha.10–alpha.
 
 For repeatable Windows GUI verification, see the [Windows 11 acceptance matrix](docs/windows-11-acceptance.md). It records actual GUI outcomes separately from automated CI; no release is authorized by that document.
 
-## Next experimental pre-release candidate
+## Release qualification
 
-The **unpublished** Windows x64 target is `v0.0.2-beta.1`. Its review-only notes are in [the beta.1 candidate notes](.github/release-notes/v0.0.2-beta.1.md) and the [Windows release-preparation guide](docs/next-pre-release.md). Run `npm run check:release-candidate` and `npm run test:release-candidate` for offline manifest consistency and safety-gate regressions. Neither command publishes anything. Actual Windows 11 GUI acceptance, artifact verification, entire PR-stack review, a final green `main` commit and separate explicit publication approval remain required.
+The [historical beta.1 preparation guide](docs/next-pre-release.md) records the pre-publication gates. Run `npm run check:release-candidate` and `npm run test:release-candidate` for offline manifest consistency and safety-gate regressions; neither command publishes anything. Keep manual GUI acceptance separate from automated build and checksum verification for future releases.
 
-## Review and safety gates
+## Historical beta preparation checklist
 
 - [ ] Exact-head Windows CI must pass for the intended candidate.
 - [ ] Complete hands-on Windows 11 launch, folder picking, nested source access, open/save/discard, Run/Verify/Stop, project-test workflows and prompt-input scenarios.
