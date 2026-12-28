@@ -1,8 +1,10 @@
-# Next Scarp Studio pre-release — verification plan
+# Historical Scarp Studio beta.1 qualification plan
 
-**Target:** `v0.0.2-beta.1` (experimental Windows x64, unpublished source candidate).<br>
-**Last published:** [v0.0.2-alpha.1](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.2-alpha.1). The earlier editor-only version is `v0.0.1-alpha.2`.<br>
-**Release status:** NOT APPROVED / NOT PUBLISHED. Source version strings and successful CI artifacts are not releases.
+> Historical preparation record. [Studio v0.0.2-beta.1](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.2-beta.1) has since been published. The requirements below describe the original candidate; see the published release notes for shipped features and recorded validation limits.
+
+**Original target:** `v0.0.2-beta.1` (experimental Windows x64, unpublished source candidate).<br>
+**Prior published version:** [v0.0.2-alpha.1](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.2-alpha.1). The earlier editor-only version is `v0.0.1-alpha.2`.<br>
+**Original status at preparation time:** NOT APPROVED / NOT PUBLISHED. Source version strings and successful CI artifacts are not releases.
 
 ## 1. Review the exact candidate
 
