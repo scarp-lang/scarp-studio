@@ -37,7 +37,15 @@ import {
   MAX_INPUT_BYTES, MAX_INPUT_LINES, inspectProgramInput, validateProgramInput,
 } from './model/programInput';
 import { exitBlockReason, sameExitEditorState } from './model/exitGuards';
-import { detectScarp, executeScarp, openCompilerDownloads, probeScarp, stopScarp, type ScarpMode } from './services/compiler';
+import {
+  closeInteractiveScarpInput, detectScarp, executeInteractiveScarp, executeScarp, openCompilerDownloads,
+  probeScarp, sendInteractiveScarpLine, stopInteractiveScarp, stopScarp, type ScarpMode,
+  type InteractiveScarpResult,
+} from './services/compiler';
+import {
+  appendLiveOutput, canCloseLiveInput, canSendLiveReply, INITIAL_LIVE_TRANSCRIPT, liveReplyLines,
+  queueLiveReply, remainingLiveReply, supportsLiveScarpProbe, type LiveTranscript,
+} from './model/liveProgramInput';
 import { parseScarpDiagnostic } from './model/diagnostics';
 import { verifiedProblemMarker } from './model/problemMarkers';
 import { collectProblems, currentDiagnosticTarget, sameDiagnosticTarget, type StudioProblem, type ProblemTarget } from './model/problems';
@@ -327,6 +335,7 @@ export default function App() {
   // may be replaced after the user previously approved it.
   const [compilerPath, setCompilerPath] = useState<string | null>(null);
   const [compilerInfo, setCompilerInfo] = useState<string | null>(null);
+  const compilerProbeSnapshot = useRef<{ path: string; info: string } | null>(null);
   const [compilerOutput, setCompilerOutput] = useState(
     'Select a trusted official Scarp executable to enable Run and Verify.\n' +
     'Source files are never executed automatically.',
@@ -358,6 +367,15 @@ export default function App() {
   // This input is session-local, not persisted or stored in source files.
   const [stdinText, setStdinText] = useState('');
   const [promptInputMode, setPromptInputMode] = useState(false);
+  const [preferPreloadedInput, setPreferPreloadedInput] = useState(false);
+  const [liveReply, setLiveReply] = useState('');
+  const [liveInputError, setLiveInputError] = useState<string | null>(null);
+  const [liveView, setLiveView] = useState<{ ready: boolean; inputClosed: boolean; sending: boolean; stopping: boolean } | null>(null);
+  const activeLiveRun = useRef<{
+    id: string; ready: boolean; inputClosed: boolean; sending: boolean; stopping: boolean;
+    output: LiveTranscript; final: InteractiveScarpResult | null;
+  } | null>(null);
+  const liveRunSequence = useRef(0);
   // Increment synchronously in input handlers; an async first-Run trust
   // dialog must never launch a CLI with an older preloaded input snapshot.
   const inputRevision = useRef(0);
@@ -1513,6 +1531,7 @@ export default function App() {
     );
     if (!approved) return false;
     const info = await probeScarp(chosen);
+    compilerProbeSnapshot.current = { path: chosen, info };
     setCompilerPath(chosen);
     setCompilerInfo(info);
     setCompilerOutputSource(null);
@@ -1615,6 +1634,7 @@ export default function App() {
     }
     // Captured before any optional compiler scan/trust/probe awaits.
     const inputGenerationAtStart = inputRevision.current;
+    const wantsLiveInput = mode === 'exec' && !preferPreloadedInput && !promptInputMode && stdinText === '';
     let source: string;
     let expectedContent: string;
     let verifiedSnapshot: VerifiedSourceSnapshot;
@@ -1696,6 +1716,8 @@ export default function App() {
         'Review the latest replies and click Run again; no source was executed.');
       return;
     }
+    const capability = compilerProbeSnapshot.current;
+    const useLiveInput = wantsLiveInput && capability?.path === binary && supportsLiveScarpProbe(capability.info);
     commandInProgress.current = true;
     setCompilerBusy(true);
     setError(null);
@@ -1707,15 +1729,18 @@ export default function App() {
     setCompletedRunInputGeneration(null);
     setCompilerOutput((mode === 'exec' ? 'Running ' : 'Verifying ') + fileName(source) + '…');
     try {
-      const result = await executeScarp(
-        binary, source, mode, expectedContent,
-        mode === 'exec' ? stdinText : '',
-        mode === 'exec' && promptInputMode,
-      );
+      const result = useLiveInput
+        ? await runLiveSource(binary, source, expectedContent)
+        : await executeScarp(
+          binary, source, mode, expectedContent,
+          mode === 'exec' ? stdinText : '',
+          mode === 'exec' && promptInputMode,
+        );
       // The compiler operated on the saved disk snapshot captured BEFORE the
       // async probe/launch. An edit, same-content Save, Save As or close/reopen
       // while it runs makes the old output informational, not a live result.
-      const staleSource = sourceResultIsStale(verifiedSnapshot, liveEditor.current.documents);
+      const staleSource = ('sourceStale' in result && result.sourceStale === true) ||
+        sourceResultIsStale(verifiedSnapshot, liveEditor.current.documents);
       setCompilerOutput(staleSource
         ? '[Scarp source changed while this command ran. Output below is from an earlier saved snapshot; save edits and rerun.]\n\n' + result.output
         : result.output);
@@ -1734,7 +1759,8 @@ export default function App() {
       setCompilerDiagnosticStderr(null);
       setCompletedSourceOutput(null);
       setCompletedRunInputGeneration(null);
-      setCompilerOutput('Scarp ' + mode + ' could not complete:\n' + message);
+      const failure = 'Scarp ' + mode + ' could not complete:\n' + message;
+      setCompilerOutput(previous => useLiveInput ? previous + '\n\n' + failure : failure);
       setError(message);
     } finally {
       commandInProgress.current = false;
@@ -1904,12 +1930,120 @@ export default function App() {
     }
   }
 
+  function updateLiveView(run: NonNullable<typeof activeLiveRun.current>): void {
+    if (activeLiveRun.current !== run) return;
+    setLiveView({ ready: run.ready, inputClosed: run.inputClosed, sending: run.sending, stopping: run.stopping });
+  }
+
+  async function runLiveSource(binary: string, source: string, expectedContent: string) {
+    const run: NonNullable<typeof activeLiveRun.current> = {
+      id: 'studio-' + Date.now().toString(36) + '-' + (++liveRunSequence.current).toString(36),
+      ready: false, inputClosed: false, sending: false, stopping: false,
+      output: INITIAL_LIVE_TRANSCRIPT, final: null,
+    };
+    activeLiveRun.current = run;
+    setLiveReply('');
+    setLiveInputError(null);
+    setResultsView('output');
+    updateLiveView(run);
+    try {
+      const completion = await executeInteractiveScarp(binary, source, expectedContent, run.id, event => {
+        if (activeLiveRun.current !== run || event.runId !== run.id || run.final) return;
+        if (event.kind === 'ready') {
+          run.ready = true;
+          updateLiveView(run);
+        } else if (event.kind === 'finished' && event.result.runId === run.id) {
+          run.final = event.result;
+          run.ready = false;
+          run.inputClosed = true;
+          updateLiveView(run);
+        } else if (event.kind === 'output' && (event.stream === 'stdout' || event.stream === 'stderr')) {
+          run.output = appendLiveOutput(run.output, event.stream, event.text);
+          setCompilerOutput(run.output.text);
+        }
+      });
+      if (completion.runId !== run.id) throw new Error('The live Run completion did not match the active run.');
+      if (!run.final) throw new Error('The live Run ended without its ordered completion event.');
+      const final = run.final as InteractiveScarpResult;
+      const label = final.status === 'timed_out' ? 'timed out' : final.status;
+      const exit = final.exitCode === null ? '' : ' (exit ' + final.exitCode + ')';
+      const truncated = final.truncated || run.output.truncated ? '\n[Some streamed output was truncated.]' : '';
+      return {
+        output: run.output.text + (run.output.text ? '\n\n' : '') + '[Live Run ' + label + exit + ']' + truncated,
+        diagnosticStderr: null,
+        sourceStale: final.sourceStale,
+      };
+    } finally {
+      if (activeLiveRun.current === run) {
+        activeLiveRun.current = null;
+        setLiveView(null);
+        setLiveInputError(null);
+        setLiveReply('');
+      }
+    }
+  }
+
+  async function sendLiveReply(): Promise<void> {
+    const run = activeLiveRun.current;
+    if (!run || !canSendLiveReply(run)) return;
+    let lines: string[];
+    try { lines = liveReplyLines(liveReply); }
+    catch (caught) { setLiveInputError(toMessage(caught)); return; }
+    setLiveInputError(null);
+    const result = await queueLiveReply(
+      run, lines, () => activeLiveRun.current === run,
+      line => sendInteractiveScarpLine(run.id, line), () => updateLiveView(run),
+    );
+    if (!result || activeLiveRun.current !== run) return;
+    setLiveReply(remainingLiveReply(lines, result.accepted));
+    if (result.error !== undefined) {
+      const queued = result.accepted ? result.accepted + ' line(s) queued; remaining text was kept. ' : '';
+      setLiveInputError(queued + toMessage(result.error));
+    }
+  }
+
+  async function closeLiveInput(): Promise<void> {
+    const run = activeLiveRun.current;
+    if (!run || !canCloseLiveInput(run, liveReply)) return;
+    run.sending = true;
+    setLiveInputError(null);
+    updateLiveView(run);
+    try {
+      await closeInteractiveScarpInput(run.id);
+      if (activeLiveRun.current === run) {
+        run.inputClosed = true;
+        setLiveReply('');
+      }
+    } catch (caught) {
+      if (activeLiveRun.current === run) setLiveInputError(toMessage(caught));
+    } finally {
+      run.sending = false;
+      updateLiveView(run);
+    }
+  }
+
   async function stopCompiler(): Promise<void> {
     if (!isTauri()) return;
+    const run = activeLiveRun.current;
+    if (run?.stopping || run?.final) return;
+    if (run) {
+      run.stopping = true;
+      updateLiveView(run);
+    }
     try {
-      const stopping = await stopScarp();
+      const stopping = run ? await stopInteractiveScarp(run.id) : await stopScarp();
+      if (run && activeLiveRun.current !== run) return;
+      if (run && !stopping) {
+        run.stopping = false;
+        updateLiveView(run);
+      }
       setNotice(stopping ? 'Scarp stop signal sent' : 'No active Scarp process to stop');
     } catch (caught) {
+      if (run && activeLiveRun.current !== run) return;
+      if (run) {
+        run.stopping = false;
+        updateLiveView(run);
+      }
       setError('Could not stop Scarp: ' + toMessage(caught));
     }
   }
@@ -3152,6 +3286,14 @@ export default function App() {
             <div className="compiler-stdin">
               <label htmlFor="scarp-stdin">Program input (Run / Run Project; preloaded UTF-8 lines)</label>
               <label className="compiler-input-mode">
+                <input type="checkbox" checked={preferPreloadedInput} disabled={compilerBusy}
+                  onChange={(event) => {
+                    inputRevision.current++;
+                    setPreferPreloadedInput(event.target.checked);
+                  }} />
+                Use preloaded input for single-file Run
+              </label>
+              <label className="compiler-input-mode">
                 <input type="checkbox" checked={promptInputMode} disabled={compilerBusy}
                   onChange={(event) => {
                     inputRevision.current++;
@@ -3160,9 +3302,8 @@ export default function App() {
                 Enable alpha.10 prompt functions (input/ask)
               </label>
               <div className="compiler-meta">
-                All replies must be entered before Run or Run Project. The official
-                --interactive flag requires alpha.10; this is not a live terminal.
-                Output appears after completion.
+                With a supported compiler, single-file Run defaults to live input when no replies are preloaded.
+                Run Project uses preloaded input. For batch mode, enter all replies before Run; its output appears after completion.
               </div>
               <textarea
                 id="scarp-stdin"
@@ -3194,6 +3335,38 @@ export default function App() {
               <button type="button" aria-pressed={resultsView === 'output'} onClick={() => setResultsView('output')}>Output</button>
               <button type="button" ref={problemsTab} aria-pressed={resultsView === 'problems'} onClick={showProblems} title="Show Problems (Ctrl+Shift+M)">Problems ({problems.length})</button>
             </div>
+            {liveView && <section className="compiler-stdin compiler-live-input" aria-label="Live program input">
+              <div className="compiler-meta" role="status">{liveView.stopping ? 'Stopping Scarp…'
+                : liveView.inputClosed ? 'Program input is closed.'
+                : !liveView.ready ? 'Starting Scarp…' : 'Running. Program input is available.'}</div>
+              {!liveView.inputClosed && <label htmlFor="scarp-live-reply">Reply to running program</label>}
+              {!liveView.inputClosed && <textarea id="scarp-live-reply" rows={2}
+                value={liveReply} maxLength={MAX_INPUT_BYTES} spellCheck={false}
+                aria-describedby="scarp-live-reply-help"
+                disabled={!liveView.ready} readOnly={liveView.sending || liveView.stopping}
+                onChange={event => { setLiveReply(event.target.value); setLiveInputError(null); }}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey ||
+                      event.altKey || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  void sendLiveReply();
+                }} />}
+              {!liveView.inputClosed && <div id="scarp-live-reply-help" className="compiler-meta">
+                Enter sends. Shift+Enter adds a line. Empty Send supplies a blank reply.
+                Lines queue separately. Do not enter secrets.
+              </div>}
+              <div className="compiler-live-controls">
+                {!liveView.inputClosed && <>
+                  <button type="button" onClick={() => void sendLiveReply()}
+                    aria-disabled={!liveView.ready || liveView.sending || liveView.stopping}>Send</button>
+                  <button type="button" onClick={() => void closeLiveInput()}
+                    aria-disabled={!liveView.ready || liveView.sending || liveView.stopping || liveReply !== ''}
+                    title="Send end-of-input after queued replies. Clear or send any draft first.">Close input</button>
+                </>}
+                <button type="button" onClick={() => void stopCompiler()} disabled={liveView.stopping}>Stop</button>
+              </div>
+              {liveInputError && <div role="status" className="compiler-meta"><strong>{liveInputError}</strong></div>}
+            </section>}
             <div className="compiler-results" tabIndex={0} aria-label="Compiler results and diagnostics">
             {resultsView === 'problems' ? <ProblemsPanel problems={problems} stale={Boolean(outputFreshnessWarning)}
               busy={busy || compilerBusy || compilerSelecting} onNavigate={navigateProblem} onShowOutput={() => setResultsView('output')} /> : <>
