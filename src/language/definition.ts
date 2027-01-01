@@ -74,79 +74,38 @@ export interface LocalFunctionHeader extends ScarpFunctionSymbol {
 
 export function indexLocalFunctionHeaders(source: string): LocalFunctionHeader[] | null {
   if (source.length > MAX_DEFINITION_SOURCE_UNITS) return null;
+  const lexical = scanScarpSource(source);
+  if (!lexical.complete || lexical.issues.length) return null;
   const symbols: LocalFunctionHeader[] = [];
-  let offset = 0;
-  let line = 1;
-  let column = 1;
   let depth = 0;
   let expectingName = false;
   let pending: ScarpFunctionSymbol | null = null;
-
-  function advance(): void {
-    const char = source[offset++];
-    if (char === '\r' || char === '\n') {
-      if (char === '\r' && source[offset] === '\n') offset++;
-      line++;
-      column = 1;
-    } else {
-      column++;
-    }
-  }
-
-  while (offset < source.length) {
-    const char = source[offset];
-    if (/\s/.test(char)) { advance(); continue; }
-    if (char === '/' && source[offset + 1] === '/') {
-      while (offset < source.length && source[offset] !== '\r' && source[offset] !== '\n') advance();
-      continue;
-    }
-    if (char === '"') {
-      // Scarp strings are single-line. Never index declaration-like text
-      // inside a string or after an unterminated lexical construct.
-      expectingName = false;
-      pending = null;
-      advance();
-      let closed = false;
-      while (offset < source.length) {
-        const current = source[offset];
-        if (current === '\r' || current === '\n') return null;
-        advance();
-        if (current === '"') { closed = true; break; }
-        if (current === '\\') {
-          if (offset >= source.length || source[offset] === '\r' || source[offset] === '\n') return null;
-          advance();
-        }
-      }
-      if (!closed) return null;
-      continue;
-    }
-
-    if (/[A-Za-z_0-9]/.test(char)) {
-      const start = offset;
-      const startColumn = column;
-      while (offset < source.length && /[A-Za-z_0-9]/.test(source[offset])) advance();
-      const name = source.slice(start, offset);
-      if (depth === 0 && expectingName && /^[A-Za-z_]/.test(name)) {
-        pending = { name, line, startColumn, endColumn: column };
+  for (const token of lexical.tokens) {
+    if (token.kind === 'comment') continue;
+    if (token.kind === 'identifier') {
+      if (depth === 0 && expectingName) {
+        if (token.previewTruncated || !scarpInsightIdentifier(token.text)) return null;
+        pending = { name: token.text, line: token.line,
+          startColumn: token.column, endColumn: token.column + token.end - token.start };
         expectingName = false;
       } else {
         pending = null;
-        expectingName = depth === 0 && name === 'funcra';
+        expectingName = depth === 0 && !token.previewTruncated && token.text === 'funcra';
       }
       continue;
     }
-    if (char === '(' && depth === 0 && pending) {
-      symbols.push({ ...pending, openOffset: offset });
+    if (token.kind === 'delimiter' && token.text === '(' && depth === 0 && pending) {
+      symbols.push({ ...pending, openOffset: token.start });
       if (symbols.length >= MAX_SCARP_OUTLINE_SYMBOLS) return null;
     }
     pending = null;
     expectingName = false;
-    if (char === '{') depth++;
-    else if (char === '}') {
-      if (depth === 0) return null;
+    if (token.kind !== 'delimiter') continue;
+    if (token.text === '{') depth++;
+    else if (token.text === '}') {
+      if (!depth) return null;
       depth--;
     }
-    advance();
   }
   return symbols;
 }

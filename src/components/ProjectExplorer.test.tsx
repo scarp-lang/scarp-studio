@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { ProjectExplorer } from './ProjectExplorer';
+import { openedDocument } from '../model/documents';
 
 const tuple = {
   name: 'basic_tuple/main.srp',
@@ -55,4 +56,24 @@ describe('manifest-aware Explorer SSR layout and accessibility', () => {
     expect(button).toBeDefined();
     expect(button).toMatch(/\bdisabled\b/);
   });
+});
+
+describe('Reveal active file affordance', () => {
+  const selected = openedDocument([], tuple.path, 'print(1);');
+  const active = selected.documents.find(doc => doc.id === selected.id)!;
+  for (const [label, document, busy, expectedDisabled] of [
+    ['listed', active, false, false],
+    ['busy', active, true, true],
+    ['untitled', { ...active, path: null }, false, true],
+    ['unlisted', { ...active, path: 'C:/outside.srp' }, false, true],
+  ] as const) {
+    it('shows correct reveal availability for ' + label, () => {
+      const markup = renderToStaticMarkup(createElement(ProjectExplorer, {
+        files: [tuple], documents: [document], activeId: document.id, busy, onOpen: noop,
+      }));
+      const button = markup.match(/<button[^>]*>Reveal active file<\/button>/)?.[0];
+      expect(button).toBeDefined();
+      expect(/\bdisabled\b/.test(button ?? '')).toBe(expectedDisabled);
+    });
+  }
 });

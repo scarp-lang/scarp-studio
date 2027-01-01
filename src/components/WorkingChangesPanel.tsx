@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import type { StudioDocument } from '../model/documents';
+import { sourceTextForDisk, type StudioDocument } from '../model/documents';
+import { createPortablePatch, type PortablePatch } from '../model/portableWorkingPatch';
 import {
   compareScarpSnapshots, type SourceDiffHunk,
 } from '../model/sourceDiff';
@@ -17,6 +18,42 @@ export function WorkingChangesPanel({
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [showContext, setShowContext] = useState(true);
   const [limit, setLimit] = useState(8);
+  const [prepared, setPrepared] = useState<{ source: StudioDocument; patch: PortablePatch } | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const snapshot = prepared?.source;
+  const patch = prepared && document && snapshot && snapshot.id === document.id &&
+    snapshot.path === document.path && snapshot.revision === document.revision &&
+    snapshot.savedContent === document.savedContent && snapshot.content === document.content &&
+    snapshot.utf8Bom === document.utf8Bom ? prepared.patch : null;
+
+  function preparePatch(): void {
+    if (!document?.path) return;
+    setDownloadError(null);
+    setPrepared({ source: document, patch: createPortablePatch(
+      document.path, sourceTextForDisk(document, document.savedContent),
+      sourceTextForDisk(document, document.content),
+    ) });
+  }
+
+  function downloadPatch(): void {
+    if (patch?.status !== 'ready') return;
+    setDownloadError(null);
+    let url: string | undefined;
+    try {
+      url = URL.createObjectURL(new Blob([patch.text], { type: 'text/x-diff;charset=utf-8' }));
+      const anchor = globalThis.document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'scarp-working-changes.patch';
+      anchor.click();
+    } catch {
+      setDownloadError('The local download could not start. No source file was changed.');
+    } finally {
+      if (url) {
+        const pendingUrl = url;
+        globalThis.setTimeout(() => URL.revokeObjectURL(pendingUrl), 1000);
+      }
+    }
+  }
 
   const report = useMemo(() => {
     if (!expanded || !document) return null;
@@ -47,6 +84,17 @@ export function WorkingChangesPanel({
           Comparing in-memory editor text with its last saved snapshot.
           No disk reads, writes, or automatic merges.
         </p>
+        {document?.path && report.status !== 'clean' && <div className="changes-patch">
+          <button type="button" onClick={preparePatch}>Prepare exact patch</button>
+          {patch?.status === 'ready' ? <>
+            <p className="changes-disclaimer">
+              {patch.bytes} UTF-8 bytes. Only the filename is included, not its folder.
+              The download contains changed source and surrounding lines.
+            </p>
+            <button type="button" onClick={downloadPatch}>Download .patch</button>
+          </> : patch && <p role="status" className="sidebar-note">{patch.message}</p>}
+          {patch && downloadError && <p role="alert" className="sidebar-note">{downloadError}</p>}
+        </div>}
         {report.status === 'clean' && <p role="status" className="changes-clean">
           No unsaved text changes relative to this editor's saved snapshot.
         </p>}

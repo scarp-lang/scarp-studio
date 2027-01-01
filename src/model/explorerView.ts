@@ -105,6 +105,32 @@ export function isHiddenByCollapsedExplorerAncestor(
   return false;
 }
 
+/** Reveal only a source already present in the bounded Explorer model. This
+ * never infers a path from the editor or asks the native service for a file. */
+export function findActiveExplorerSource(groups: readonly ExplorerGroup[]): ExplorerSource | undefined {
+  for (const group of groups) {
+    const listed = group.sources.find(source => source.active);
+    if (listed) return listed;
+  }
+  return undefined;
+}
+
+/** Reopen just the active row's folder and its ancestors. The empty root
+ * is a separate group of root files, not the parent of all visible headings. */
+export function expandExplorerSourceAncestors(
+  collapsed: ReadonlySet<ExplorerDirectory>, directory: ExplorerDirectory,
+): ReadonlySet<ExplorerDirectory> {
+  const next = new Set(collapsed);
+  let target = directory;
+  while (true) {
+    next.delete(target);
+    const separator = target.lastIndexOf('/');
+    if (separator < 0) break;
+    target = target.slice(0, separator);
+  }
+  return next;
+}
+
 export function filterExplorerGroups(
   groups: readonly ExplorerGroup[], query: string, filter: ExplorerFilter,
 ): ExplorerGroup[] {

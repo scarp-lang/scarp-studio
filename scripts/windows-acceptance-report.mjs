@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { checkReleaseCandidate } from './check-release-candidate.mjs';
+
 const worksheet = new URL('../docs/windows-11-acceptance.md', import.meta.url);
 const sha40 = /^[a-f0-9]{40}$/;
 const sha256 = /^[a-f0-9]{64}$/;
@@ -40,21 +42,22 @@ export function parseMatrix(text) {
   return cases;
 }
 function identity(provenance, text) {
+  const expected = checkReleaseCandidate();
   insist(provenance && provenance.schema_version === 1 &&
     typeof provenance.source_commit === 'string' && sha40.test(provenance.source_commit) &&
     typeof provenance.source_tree === 'string' && sha40.test(provenance.source_tree) &&
     typeof provenance.run_url === 'string' && runUrl.test(provenance.run_url) &&
     Number.isSafeInteger(provenance.run_attempt) && provenance.run_attempt > 0 &&
-    provenance.studio_version === '0.0.2-alpha.1' &&
-    provenance.compiler_version === '0.0.6-alpha.20' &&
-    provenance.compiler_zip_sha256 === '68a5ee47f24e2e36dd7fb1fcc6257feaea291d801048f7866bff1a7e4994aca2' &&
+    provenance.studio_version === expected.version &&
+    provenance.compiler_version === expected.compilerVersion &&
+    provenance.compiler_zip_sha256 === expected.compilerWindowsZipSha256 &&
     provenance.publication_authorized === false && provenance.manual_gui_acceptance === 'NOT RUN',
   'Invalid or incompatible review-only provenance');
   insist(provenance.acceptance_matrix_sha256 === matrixHash(text), 'Acceptance matrix differs from the CI source');
   insist(Array.isArray(provenance.files) && provenance.files.length === 2, 'Exactly two executable records required');
   const files = provenance.files.map(file => {
     insist(file && typeof file.file === 'string' &&
-      (file.file === 'scarp-studio.exe' || file.file === 'Scarp Studio_0.0.2-alpha.1_x64-setup.exe') &&
+      (file.file === 'scarp-studio.exe' || file.file === expected.windowsInstaller) &&
       typeof file.sha256 === 'string' && sha256.test(file.sha256) &&
       Number.isSafeInteger(file.size_bytes) && file.size_bytes > 0,
     'Invalid executable provenance record');

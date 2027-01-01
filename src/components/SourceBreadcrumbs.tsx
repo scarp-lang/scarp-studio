@@ -1,8 +1,8 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import type { StudioDocument } from '../model/documents';
 import {
-  activeRanges, makeOutline, matchesOutline, outlineTarget,
-  type DeclarationKind, type DeclarationRange,
+  activeRanges, filterOutline, makeOutline, matchesOutline, outlineTarget,
+  type DeclarationKind, type DeclarationKindFilter, type DeclarationRange,
 } from '../model/sourceBreadcrumbs';
 import type { InsightNavigation } from './SourceInsightsPanel';
 
@@ -22,6 +22,7 @@ const pageSize = 20;
 export function SourceBreadcrumbs({ document, line, column, busy, onNavigate }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [kind, setKind] = useState<DeclarationKindFilter>('all');
   const [page, setPage] = useState(1);
   const deferred = useDeferredValue(document);
   const outline = useMemo(() => makeOutline(deferred), [deferred]);
@@ -29,11 +30,8 @@ export function SourceBreadcrumbs({ document, line, column, busy, onNavigate }: 
   const active = current ? activeRanges(outline, line, column) : [];
   const selected = useMemo(() => {
     if (!open || !current) return [];
-    const needle = query.trim().toLowerCase();
-    return outline.ranges.filter(range =>
-      !needle || range.name.toLowerCase().includes(needle) ||
-      names[range.kind].toLowerCase().includes(needle));
-  }, [open, current, outline, query]);
+    return filterOutline(outline, query, kind);
+  }, [open, current, outline, query, kind]);
   const pageCount = Math.max(1, Math.ceil(selected.length / pageSize));
   const visiblePage = Math.min(page, pageCount);
   function jump(entry: DeclarationRange) {
@@ -61,7 +59,21 @@ export function SourceBreadcrumbs({ document, line, column, busy, onNavigate }: 
     {open && <div id="studio-declaration-outline" className="studio-breadcrumb-outline">
       <input type="search" maxLength={120} aria-label="Filter by declaration name or kind"
         value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
-      <p role="status">{current ? selected.length + ' matching declarations' : 'Updating outline'}</p>
+      <select aria-label="Filter outline by declaration kind" value={kind} onChange={event => {
+        const value = event.target.value;
+        if (value === 'all' || value === 'function' || value === 'record' || value === 'variant') {
+          setKind(value);
+          setPage(1);
+        }
+      }}>
+        <option value="all">All declaration kinds</option>
+        <option value="function">Functions</option>
+        <option value="record">Records</option>
+        <option value="variant">Variants</option>
+      </select>
+      <p role="status">{current
+        ? selected.length + ' matching declarations' + (outline.complete ? '' : ' in partial outline')
+        : 'Updating outline'}</p>
       <ul>{selected.slice((visiblePage - 1) * pageSize, visiblePage * pageSize).map(entry =>
         <li key={entry.start}><button type="button" disabled={busy} onClick={() => jump(entry)}>
           {entry.name} <small>{names[entry.kind]}, line {entry.line}</small>

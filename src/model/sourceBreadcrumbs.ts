@@ -3,6 +3,7 @@ import type { StudioDocument } from './documents';
 import { lineBreakWidth, nextLineBreak } from './sourceLines';
 
 export type DeclarationKind = 'function' | 'record' | 'variant';
+export type DeclarationKindFilter = 'all' | DeclarationKind;
 export interface DeclarationRange {
   readonly name: string;
   readonly kind: DeclarationKind;
@@ -161,4 +162,16 @@ export function outlineTarget(outline: Outline, document: StudioDocument, entry:
     documentId: document.id, revision: document.revision, source: document.content,
     line: entry.line, column: entry.column,
   };
+}
+
+/** Keep lexical source order and use exact declaration kind independently of
+ * the search text; e.g. a record named FunctionOptions is not a function. */
+export function filterOutline(
+  outline: Outline, query: string, kind: DeclarationKindFilter = 'all',
+): readonly DeclarationRange[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle && kind === 'all') return outline.ranges;
+  return outline.ranges.filter(entry =>
+    (kind === 'all' || entry.kind === kind) &&
+    (!needle || entry.name.toLowerCase().includes(needle) || entry.kind.includes(needle)));
 }

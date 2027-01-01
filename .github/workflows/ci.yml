@@ -706,7 +706,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $candidate = Get-Content ".github/release-candidates/v0.0.2-alpha.1.json" -Raw | ConvertFrom-Json
+          $candidate = Get-Content ".github/release-candidates/v0.0.2-beta.1.json" -Raw | ConvertFrom-Json
           $official = "68a5ee47f24e2e36dd7fb1fcc6257feaea291d801048f7866bff1a7e4994aca2"
           if ($candidate.compilerCompatibilityVersion -ne "0.0.6-alpha.20" -or
               $candidate.compilerWindowsZipSha256 -ne $official -or
@@ -788,7 +788,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Unable to read checked-out tree' }
           $report = & ./scripts/verify-windows-artifacts.ps1 -ArtifactDirectory $stage -SourceCommit $sourceCommit -RunUrl $runUrl -AsJson | ConvertFrom-Json
           if (-not $report.verified -or $report.files.Count -ne 2) { throw 'Invalid artifact verification report' }
-          $candidate = Get-Content ".github/release-candidates/v0.0.2-alpha.1.json" -Raw | ConvertFrom-Json
+          $candidate = Get-Content ".github/release-candidates/v0.0.2-beta.1.json" -Raw | ConvertFrom-Json
           $matrixHash = (node scripts/windows-acceptance-report.mjs matrix-hash).Trim()
           if ($LASTEXITCODE -ne 0 -or $matrixHash -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid acceptance matrix hash' }
           $provenance = [ordered]@{
