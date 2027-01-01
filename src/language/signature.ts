@@ -1,4 +1,5 @@
 import { MAX_ASSIST_SCAN_UNITS } from './assist';
+import { scanScarpSource, scarpInsightIdentifier } from './sourceLex';
 import { indexLocalFunctionHeaders, MAX_DEFINITION_SOURCE_UNITS } from './definition';
 
 export const MAX_SIGNATURE_HEADER_UNITS = 2048;
@@ -26,58 +27,44 @@ interface Frame {
 export function activeLocalCall(source: string, offset: number): { name: string; argument: number } | null {
   if (source.length > MAX_DEFINITION_SOURCE_UNITS || !Number.isSafeInteger(offset) ||
       offset < 0 || offset > source.length) return null;
+  const prefix = source.slice(0, offset);
+  const lexical = scanScarpSource(prefix);
+  if (!lexical.complete || lexical.issues.length) return null;
+  const tail = lexical.tokens.at(-1);
+  if (tail?.kind === 'comment' && tail.end === offset && tail.text.startsWith('//')) {
+    return null; // the caret is still on the commented line
+  }
+
   const frames: Frame[] = [];
   let last = '';
   let beforeLast = '';
-  let i = 0;
-  const remember = (value: string) => { beforeLast = last; last = value; };
-  while (i < offset) {
-    const char = source[i];
-    if (/\s/.test(char)) { i++; continue; }
-    if (char === '/' && source[i + 1] === '/') {
-      while (i < offset && source[i] !== '\r' && source[i] !== '\n') i++;
-      if (i === offset) return null;
-      continue;
-    }
-    if (char === '"') {
-      i++;
-      let closed = false;
-      while (i < offset) {
-        const next = source[i++];
-        if (next === '\r' || next === '\n') return null;
-        if (next === '"') { closed = true; break; }
-        if (next === '\\') {
-          if (i >= offset || /[\r\n]/.test(source[i])) return null;
-          i++;
-        }
+  let lastIsName = false;
+  for (const token of lexical.tokens) {
+    if (token.kind === 'comment') continue;
+    // String literals are opaque but not trivia: a following '(' must not
+    // turn a previous identifier into a call.
+    const char = token.kind === 'string' ? '"' : token.text;
+    if (token.kind === 'delimiter') {
+      if (char === '(' || char === '[' || char === '{') {
+        const named = char === '(' && lastIsName;
+        const blocked = named && (/[.:>]$/.test(beforeLast) ||
+          beforeLast === 'funcra' || beforeLast === 'new');
+        frames.push({
+          close: char === '(' ? ')' : char === '[' ? ']' : '}',
+          call: named && !blocked ? last : null, blocked, commas: 0,
+        });
+        if (frames.length > MAX_NESTING) return null;
+      } else if (char === ')' || char === ']' || char === '}') {
+        if (frames.pop()?.close !== char) return null;
+      } else if (char === ',') {
+        const frame = frames.at(-1);
+        if (frame?.call) frame.commas++;
       }
-      if (!closed) return null;
-      remember('"');
-      continue;
     }
-    if (/[A-Za-z_0-9]/.test(char)) {
-      const start = i++;
-      while (i < offset && /[A-Za-z_0-9]/.test(source[i])) i++;
-      remember(source.slice(start, i));
-      continue;
-    }
-    if (char === '(' || char === '[' || char === '{') {
-      const named = char === '(' && /^[A-Za-z_][A-Za-z_0-9]*$/.test(last);
-      const blocked = named && (beforeLast === '.' || beforeLast === ':' || beforeLast === '>' ||
-        beforeLast === 'funcra' || beforeLast === 'new');
-      frames.push({
-        close: char === '(' ? ')' : char === '[' ? ']' : '}',
-        call: named && !blocked ? last : null, blocked, commas: 0,
-      });
-      if (frames.length > MAX_NESTING) return null;
-    } else if (char === ')' || char === ']' || char === '}') {
-      if (frames.pop()?.close !== char) return null;
-    } else if (char === ',') {
-      const frame = frames.at(-1);
-      if (frame?.call) frame.commas++;
-    }
-    remember(char);
-    i++;
+    beforeLast = last;
+    last = char;
+    lastIsName = token.kind === 'identifier' && !token.previewTruncated &&
+      scarpInsightIdentifier(token.text);
   }
   // Do not show a hint for an outer call while editing a different named
   // invocation, even when the inner function cannot be resolved locally.

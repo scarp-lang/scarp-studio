@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildTabInventory, canBulkClose, currentTabSelection, filterTabInventory,
   matchesTabSelection, resolveBulkClose, selectVisibleTabs, tabSelection, MAX_MANAGED_TABS,
+  toggleOpenTabPin,
 } from './openEditorManagement';
 import { editorReducer, initialEditorState } from './editorState';
 import type { StudioDocument } from './documents';
@@ -139,7 +140,7 @@ describe('atomic editor reducer bulk close', () => {
     expect(editorReducer(state, { type: 'close-clean-tabs', snapshots: [state.documents[0], state.documents[1]] })).toBe(state);
   });
 
-  it('refuses a stale snapshot after A→B→A edits', () => {
+  it('refuses a stale snapshot after Aâ†’Bâ†’A edits', () => {
     const state = openSources();
     const original = state.documents[1];
     const edit = editorReducer(state, { type: 'edit', id: original.id, content: 'different' });
@@ -160,5 +161,41 @@ describe('atomic editor reducer bulk close', () => {
     expect(editorReducer(state, { type: 'close-clean-tabs', snapshots: [state.documents[1], state.documents[1]] })).toBe(state);
     expect(editorReducer(state, { type: 'close-clean-tabs', snapshots: [source('missing')] })).toBe(state);
     expect(editorReducer(state, { type: 'close-clean-tabs', snapshots: [] })).toBe(state);
+  });
+});
+
+describe('session-local editor pins', () => {
+  const make = (id: string, path: string): StudioDocument =>
+    ({id,path,name:path,content:'saved',savedContent:'saved',revision:0});
+
+  it('keeps protected tabs first within the requested sort and excludes them from selection', () => {
+    const docs = [make('a','a.srp'),make('b','b.srp'),make('c','c.srp')];
+    const pins = new Set(['b','c']);
+    const inventory = buildTabInventory(docs,null,pins);
+    expect(filterTabInventory(inventory.entries,'','saved','name').map(row=>row.document.id))
+      .toEqual(['b','c','a']);
+    expect(filterTabInventory(inventory.entries,'c','pinned','name').map(row=>row.document.id))
+      .toEqual(['c']);
+    expect(inventory.closeEligible).toBe(1);
+    expect(selectVisibleTabs(inventory.entries).map(tab=>tab.id)).toEqual(['a']);
+  });
+
+  it('keeps a pin through a document edit or Save As, never across a new tab identity', () => {
+    const doc = make('original','a.srp');
+    const pins = toggleOpenTabPin(new Set(),[doc],doc.id);
+    const edited = {...doc,revision:1,content:'unsaved',path:'b.srp'};
+    expect(buildTabInventory([edited],edited.id,pins).entries[0].pinned).toBe(true);
+    const reopened = make('reopened','a.srp');
+    expect(buildTabInventory([reopened],reopened.id,pins).entries[0].pinned).toBe(false);
+    expect([...toggleOpenTabPin(pins,[reopened],reopened.id)]).toEqual(['reopened']);
+    expect([...pins]).toEqual(['original']);
+  });
+
+  it('rejects stale pin clicks and allows unpin without altering document state', () => {
+    const doc = make('tab','a.srp');
+    expect([...toggleOpenTabPin(new Set(),[doc],'stale')]).toEqual([]);
+    const pins = toggleOpenTabPin(new Set(),[doc],doc.id);
+    expect([...toggleOpenTabPin(pins,[doc],doc.id)]).toEqual([]);
+    expect(buildTabInventory([doc],null,new Set()).entries[0].closeEligible).toBe(true);
   });
 });

@@ -6,7 +6,7 @@
 
 - **Published:** [`v0.0.1-alpha.2`](https://github.com/scarp-lang/scarp-studio/releases/tag/v0.0.1-alpha.2), released 2026-11-12. This is an **experimental, unsigned Windows x64 editor-only pre-release**; it does *not* ship native Scarp Run/Verify, structured diagnostics or full project tools. Interactive Windows 11 acceptance is still incomplete. Use disposable sources and back up your files.
 - **Unreleased development:** the complete compiler-integrated IDE is under review as the consolidated **[main-targeted draft PR #82](https://github.com/scarp-lang/scarp-studio/pull/82)**, which includes the original [integration #55](https://github.com/scarp-lang/scarp-studio/pull/55), all subsequent release-hardening changes and recent safety drafts [#76–#81](https://github.com/scarp-lang/scarp-studio/pull/81). This is an **unsigned Windows testing candidate**, not a published or merged pre-release; previously published alpha.2 remains editor-only.
-- **Next candidate:** the source package identifies the development target as `0.0.2-alpha.1`, but a version string in source is **not** a published release or approval to publish one.
+- **Next candidate:** the unpublished Windows x64 source target is `v0.0.2-beta.1`. The qualification baseline stays Scarp `v0.0.6-alpha.20` (separately installed, not bundled). A source version does not authorize publication.
 
 ## Features in the current development branch (not in alpha.2)
 
@@ -98,7 +98,7 @@ For repeatable Windows GUI verification, see the [Windows 11 acceptance matrix](
 
 ## Next experimental pre-release candidate
 
-The **unpublished** target is `v0.0.2-alpha.1`. Its review-only notes are in [the draft alpha.1 release notes](.github/release-notes/v0.0.2-alpha.1.md) and the [Windows release-preparation guide](docs/next-pre-release.md). Run `npm run check:release-candidate` and `npm run test:release-candidate` for offline manifest consistency and safety-gate regressions. Neither command publishes anything. Actual Windows 11 GUI acceptance, artifact verification, entire PR-stack review, a final green `main` commit and separate explicit publication approval remain required.
+The **unpublished** Windows x64 target is `v0.0.2-beta.1`. Its review-only notes are in [the beta.1 candidate notes](.github/release-notes/v0.0.2-beta.1.md) and the [Windows release-preparation guide](docs/next-pre-release.md). Run `npm run check:release-candidate` and `npm run test:release-candidate` for offline manifest consistency and safety-gate regressions. Neither command publishes anything. Actual Windows 11 GUI acceptance, artifact verification, entire PR-stack review, a final green `main` commit and separate explicit publication approval remain required.
 
 ## Review and safety gates
 

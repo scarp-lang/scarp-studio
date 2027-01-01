@@ -45,6 +45,7 @@ export interface ReferenceSearchOptions {
   caseSensitive: boolean;
   scope: 'all' | 'active';
   activeId: string | null;
+  role?: ReferenceRole;
 }
 const declarationKeywords = new Set([
   'funcra', 'record', 'variant', 'bind', 'var', 'as',
@@ -86,7 +87,10 @@ function makePreview(
   const from = Math.max(0,column-1-70);
   const to = Math.min(text.length,column-1+tokenLength+90);
   const safe = unicodeSafePreviewBounds(text,from,to);
-  const boundedTo = Math.min(safe.end,safe.start+MAX_REFERENCE_PREVIEW_UNITS);
+  let boundedTo = Math.min(safe.end,safe.start+MAX_REFERENCE_PREVIEW_UNITS);
+  if (unicodeSafePreviewBounds(text,safe.start,boundedTo).end > boundedTo) {
+    boundedTo--;
+  }
   return {
     preview: text.slice(safe.start,boundedTo),
     previewStartColumn: safe.start+1,
@@ -158,12 +162,7 @@ export function findOpenCodeReferences(
   let totalUnits = 0, searched = 0, skipped = selected.length-bounded.length;
   let complete = skipped === 0;
   const normalizedQuery = options.caseSensitive ? identifier : identifier.toLowerCase();
-  for (const document of bounded) {
-    if (hits.length >= MAX_REFERENCE_HITS) {
-      complete = false;
-      skipped += bounded.length-searched;
-      break;
-    }
+  documents: for (const [documentIndex, document] of bounded.entries()) {
     if (document.content.length > 512*1024 ||
         totalUnits+document.content.length > MAX_REFERENCE_TOTAL_UNITS) {
       skipped++;
@@ -171,7 +170,6 @@ export function findOpenCodeReferences(
       continue;
     }
     totalUnits += document.content.length;
-    searched++;
     const lexical = scanScarpSource(document.content);
     const starts = lineStarts(document.content);
     if (!lexical.complete || !starts) {
@@ -179,15 +177,19 @@ export function findOpenCodeReferences(
       complete = false;
       continue;
     }
+    searched++;
     const tokens = lexical.tokens;
     for (let index = 0; index < tokens.length; index++) {
       const token = tokens[index];
       if (token.kind !== 'identifier') continue;
       const candidate = options.caseSensitive ? token.text : token.text.toLowerCase();
       if (candidate !== normalizedQuery) continue;
+      const role = lexicalRole(tokens,index);
+      if (options.role && role !== options.role) continue;
       if (hits.length >= MAX_REFERENCE_HITS) {
         complete = false;
-        break;
+        skipped += bounded.length-documentIndex-1;
+        break documents;
       }
       const excerpt = makePreview(document.content,starts,token.line,token.column,
         token.end-token.start);
@@ -195,7 +197,7 @@ export function findOpenCodeReferences(
         id:document.id+':reference:'+token.start,
         documentId:document.id, documentName:document.name,
         documentRevision:document.revision, token:token.text,
-        role:lexicalRole(tokens,index),
+        role,
         line:token.line, column:token.column,
         offset:token.start, end:token.end,
         preview:excerpt.preview,previewStartColumn:excerpt.previewStartColumn,
