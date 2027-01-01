@@ -382,16 +382,10 @@ fn supports_prompt_input(version: &str) -> bool {
         .is_some_and(|alpha| alpha >= 10)
 }
 
-/// Project actions never write source and only accept a selected manifest root.
-/// The CLI validates manifest fields, paths and dependency traversal itself.
-/// Match the Explorer's file-entry policy: only a regular, non-symlink manifest
-/// can activate project actions. Do not follow a manifest symlink outside the
-/// selected workspace after a directory scan.
-fn has_regular_project_manifest(root: &Path) -> bool {
-    ["scarp.project", "Scarp.project"].iter().any(|name| {
-        fs::symlink_metadata(root.join(name)).is_ok_and(|metadata| metadata.file_type().is_file())
-    })
-}
+#[path = "compiler_project_manifest.rs"]
+mod project_manifest;
+
+use project_manifest::require_project_manifest;
 
 fn selected_project_root(folder: &str) -> Result<PathBuf, String> {
     let root = Path::new(folder);
@@ -402,9 +396,7 @@ fn selected_project_root(folder: &str) -> Result<PathBuf, String> {
     if !root.is_dir() {
         return Err("The selected Scarp project path is not a directory.".into());
     }
-    if !has_regular_project_manifest(&root) {
-        return Err("No scarp.project manifest found. Choose the Scarp project root.".into());
-    }
+    require_project_manifest(&root)?;
     Ok(root)
 }
 
@@ -511,6 +503,9 @@ pub async fn scarp_project_action(
             let root = selected_project_root(&folder)?;
             let (binary, version) =
                 probe_reserved(&binary, Some(&runtime), Some(&reserved))?;
+            // Repeat the metadata check after the potentially slow CLI probe.
+            // The CLI still validates manifest contents and entrypoint paths.
+            require_project_manifest(&root)?;
             let args = if action == "run" {
                 project_run_args(&root, wants_prompt)
             } else {
