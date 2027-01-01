@@ -14,6 +14,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "compiler_interactive.rs"]
+pub(crate) mod interactive;
+
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 const EXEC_TIMEOUT: Duration = Duration::from_secs(20);
 const PROBE_OUTPUT_LIMIT: usize = 32 * 1024;
@@ -54,6 +57,7 @@ struct ActiveJob {
     // None during CLI probing, Some once source execution has launched.
     child: Option<Arc<Mutex<Child>>>,
     cancelled: Arc<AtomicBool>,
+    interactive: Option<Arc<interactive::InteractiveJob>>,
 }
 
 #[derive(Default, Clone)]
@@ -92,6 +96,13 @@ fn read_bounded<R: Read>(mut source: R, limit: usize) -> Result<(String, bool), 
 
 /// Reserve a command slot before CLI probing so Stop can cancel a pending Run.
 fn reserve_job(runtime: &CompilerRuntime) -> Result<ActiveJob, String> {
+    reserve_job_kind(runtime, None)
+}
+
+fn reserve_job_kind(
+    runtime: &CompilerRuntime,
+    interactive: Option<Arc<interactive::InteractiveJob>>,
+) -> Result<ActiveJob, String> {
     let mut slot = runtime.active.lock().map_err(|e| e.to_string())?;
     if slot.is_some() {
         return Err("Scarp is already running or being checked. Stop it first.".into());
@@ -100,6 +111,7 @@ fn reserve_job(runtime: &CompilerRuntime) -> Result<ActiveJob, String> {
         id: runtime.sequence.fetch_add(1, Ordering::Relaxed),
         child: None,
         cancelled: Arc::new(AtomicBool::new(false)),
+        interactive,
     };
     *slot = Some(job.clone());
     Ok(job)
@@ -197,6 +209,7 @@ fn process_with_input_reserved(
             id,
             child: Some(child.clone()),
             cancelled: cancelled.clone(),
+            interactive: reservation.and_then(|job| job.interactive.clone()),
         });
         (child, Some(id), cancelled)
     } else {
@@ -853,6 +866,11 @@ fn cancel_active_job(runtime: &CompilerRuntime) -> Result<bool, String> {
     let Some(job) = slot.as_ref() else {
         return Ok(false);
     };
+    // A live run can only be stopped by its matching owning window,
+    // window destruction, or application shutdown.
+    if job.interactive.is_some() {
+        return Ok(false);
+    }
     job.cancelled.store(true, Ordering::SeqCst);
     if let Some(child) = &job.child {
         let mut child = child.lock().map_err(|e| e.to_string())?;

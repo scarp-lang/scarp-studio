@@ -2611,6 +2611,7 @@ dependencies = [
 name = "scarp-studio"
 version = "0.0.2-beta.1"
 dependencies = [
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

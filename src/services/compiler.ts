@@ -1,4 +1,5 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { awaitOrderedLiveResult } from '../model/liveProgramInput';
 
 export type ScarpMode = 'exec' | 'verify';
 
@@ -32,4 +33,50 @@ export function detectScarp(): Promise<string[]> {
 /** Open the official compiler release download on explicit user action. */
 export function openCompilerDownloads(): Promise<void> {
   return invoke<void>('scarp_download_page');
+}
+
+export type InteractiveScarpEvent = {
+  runId: string;
+  kind: 'ready';
+} | {
+  runId: string;
+  kind: 'finished';
+  result: InteractiveScarpResult;
+} | {
+  runId: string;
+  kind: 'output';
+  stream: 'stdout' | 'stderr';
+  text: string;
+};
+
+export interface InteractiveScarpResult {
+  runId: string;
+  status: 'completed' | 'failed' | 'cancelled' | 'timed_out';
+  exitCode: number | null;
+  truncated: boolean;
+  sourceStale: boolean;
+}
+
+export async function executeInteractiveScarp(
+  binary: string, source: string, expectedContent: string, runId: string,
+  receive: (event: InteractiveScarpEvent) => void,
+): Promise<InteractiveScarpResult> {
+  const onEvent = new Channel<InteractiveScarpEvent>();
+  return awaitOrderedLiveResult<InteractiveScarpResult, InteractiveScarpEvent>(
+    runId, onEvent,
+    () => invoke<InteractiveScarpResult>('scarp_start_interactive', {
+      binary, source, expectedContent, runId, onEvent,
+    }),
+    receive,
+  );
+}
+
+export function sendInteractiveScarpLine(runId: string, line: string): Promise<void> {
+  return invoke<void>('scarp_write_interactive_line', { runId, line });
+}
+export function closeInteractiveScarpInput(runId: string): Promise<void> {
+  return invoke<void>('scarp_close_interactive_input', { runId });
+}
+export function stopInteractiveScarp(runId: string): Promise<boolean> {
+  return invoke<boolean>('scarp_stop_interactive', { runId });
 }
